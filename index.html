@@ -4453,18 +4453,29 @@
         // route starts in the right direction. Pins already tapped in CREATE ROUTE count as the start.
         // A route that's already made (every stop numbered) is optimized again the same way: pick the
         // first stop and the rest are put in order from there. If it fails, the route stays as it was.
-        async function autoOptimizeFromFirstStop() {
+        // True when AUTO-OPTIMIZE should ask which stop is first (no pins tapped yet, or the route is already made).
+        function autoOptimizeNeedsFirstStop() {
             const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
             const tapped = Object.keys(routeState.assignedIndices || {}).filter(id => jobs[id]);
             const allNumbered = routeState.isFinalized && pendingIds.every(id => routeState.assignedIndices[id]);
-            if (pendingIds.length >= 2 && (tapped.length === 0 || allNumbered)) {
-                const ids = pendingIds.slice().sort((a, b) => String(jobs[a].name || '').localeCompare(String(jobs[b].name || '')));
-                const question = allNumbered
-                    ? 'Optimize this route again? Which stop is first? The rest are put in order from there.'
-                    : 'Which stop is first? The rest are put in order from there.';
-                const i = await showChoiceModal(question, ids.map(id => jobs[id].name || jobs[id].address || 'No name'));
-                if (i === null || i === undefined || !ids[i]) return;
-                const first = ids[i];
+            return pendingIds.length >= 2 && (tapped.length === 0 || allNumbered);
+        }
+        // The "Which stop is first?" pick list. Returns the stop's id, or null if cancelled.
+        async function askFirstStop() {
+            const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            const allNumbered = routeState.isFinalized && pendingIds.every(id => routeState.assignedIndices[id]);
+            const ids = pendingIds.slice().sort((a, b) => String(jobs[a].name || '').localeCompare(String(jobs[b].name || '')));
+            const question = allNumbered
+                ? 'Optimize this route again? Which stop is first? The rest are put in order from there.'
+                : 'Which stop is first? The rest are put in order from there.';
+            const i = await showChoiceModal(question, ids.map(id => jobs[id].name || jobs[id].address || 'No name'));
+            return (i === null || i === undefined || !ids[i]) ? null : ids[i];
+        }
+        // firstId: the first stop, already picked (the mic's "auto optimize" asks before opening the map).
+        async function autoOptimizeFromFirstStop(firstId) {
+            if (autoOptimizeNeedsFirstStop()) {
+                const first = (firstId && jobs[firstId]) ? firstId : await askFirstStop();
+                if (!first) return;
                 const before = {
                     order: routeState.order.slice(), assignedIndices: Object.assign({}, routeState.assignedIndices),
                     isFinalized: routeState.isFinalized, autoOptimized: routeState.autoOptimized, isOrderingMode: isOrderingMode
@@ -7285,6 +7296,27 @@
         // is matched to a customer (sound-alike and Voice learner included) and added to the route right
         // away. Names it can't match are listed in a message instead.
         let quickVoiceRec = null;
+        // Mic command "auto optimize" (also "optimize", "auto optimise", "optimize the route"...).
+        // Only short phrases count, and a customer's own name always wins.
+        function isAutoOptimizeCommand(text) {
+            const norm = normName(text);
+            if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return false;
+            return /^(?:(?:auto|otto|audio|order|auto ?matic(?:ally)?)\s*)?optimi[sz](?:e|ed|ing)?(?: the)?(?: route| stops| everything| it| list)?$/.test(norm);
+        }
+        // "auto optimize" said into the mic: asks which stop is first (the same pick list as the map's
+        // AUTO-OPTIMIZE button), then opens the map and puts the rest in order from that stop.
+        // Pins already tapped on the map count as the start, as on the map, so nothing is asked then.
+        async function voiceAutoOptimize() {
+            const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            if (pendingIds.length < 2) { showToast('Add at least 2 stops, then say "auto optimize".', true); return; }
+            let first = null;
+            if (autoOptimizeNeedsFirstStop()) {
+                first = await askFirstStop();
+                if (!first) return; // cancelled: nothing changes
+            }
+            openMap(true);
+            await autoOptimizeFromFirstStop(first);
+        }
         // Mic button: listens and adds the stop the moment the name is recognised.
         // - While still listening, the words so far are checked against the address book. If they are a
         //   customer's whole name (or a phrase taught in the voice learner), the stop is added right
@@ -7314,6 +7346,7 @@
                 btn.classList.remove('is-listening');
                 try { rec.abort(); } catch (e) {}
                 if (!text) { showToast("Didn't hear a name. Tap the mic and try again.", true); return; }
+                if (isAutoOptimizeCommand(text)) { voiceAutoOptimize(); return; }
                 const rows = matchSpokenNames(text);
                 const names = rows.filter(r => r.pick && addressData[r.pick]).map(r => r.pick);
                 const missing = rows.filter(r => !r.pick).map(r => r.heard);
@@ -7340,7 +7373,8 @@
                     const res = ev.results[i];
                     if (res.isFinal) {
                         const guesses = Array.from({ length: res.length }, (_, k) => res[k] && res[k].transcript.trim()).filter(Boolean);
-                        parts.push(bestGuess(guesses));
+                        // The phone's first guess is "auto optimize": don't let a sound-alike customer win
+                        parts.push(isAutoOptimizeCommand(guesses[0]) ? guesses[0] : bestGuess(guesses));
                     } else if (res[0]) interim.push(res[0].transcript);
                 }
                 finalText = parts.filter(Boolean).join(' ');
@@ -7348,7 +7382,7 @@
                 if (interim.length === 0) { finish(finalText); return; }
                 // Still talking: add now if the words so far are a sure match
                 const soFar = (finalText + ' ' + interim.join(' ')).trim();
-                if (sureVoiceMatch(soFar)) finish(soFar);
+                if (sureVoiceMatch(soFar) || isAutoOptimizeCommand(soFar)) finish(soFar);
             };
             rec.onerror = ev => { if (ev && ev.error === 'not-allowed') showToast('The microphone is blocked for this page. Allow it in the browser settings.', true); };
             rec.onend = () => { if (!finished) finish(finalText); };
