@@ -1387,6 +1387,9 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use where I am now
             </button>
             <p id="customer-spot" class="customer-spot"></p>
+            <label class="customer-label" for="customer-early">Can arrive early (minutes)</label>
+            <input type="number" id="customer-early" inputmode="numeric" min="0" max="240" step="1" placeholder="15">
+            <p id="customer-early-hint" class="customer-spot"></p>
             <p class="customer-hint">Stops for this customer still on the list are updated too. Notes stay with the customer.</p>
             <div class="dialog-actions">
                 <button type="button" class="dialog-btn cancel" onclick="closeCustomerEditor()">Cancel</button>
@@ -2758,7 +2761,8 @@
             });
         }
         // Arrival time under each numbered stop (when a start time is known), red when the driver
-        // would get there more than 15 min before it opens. Updated in place as drive times arrive.
+        // would get there too early (more than the customer's early minutes, 15 unless changed, before it opens).
+        // Updated in place as drive times arrive.
         function refreshListArrivals() {
             const els = document.querySelectorAll('#job-list .job-eta');
             if (els.length === 0) return;
@@ -3856,7 +3860,8 @@
         // ---------- ARRIVAL TIMES & OPENING HOURS ----------
         const GAS_STOP_MINUTES = 10;      // default gas station minutes before the first stop (changeable in Settings)
         const STOP_SERVICE_MINUTES = 3;   // time to drop off at each stop
-        const HOURS_GRACE_MINUTES = 15;   // a driver may get there up to 15 min before it opens
+        const HOURS_GRACE_MINUTES = 15;   // a driver may get there up to 15 min before it opens (unless the customer has its own)
+        const GRACE_MAX_MINUTES = 240;
         const segmentDurationCache = {};  // same keys as segmentCache -> drive seconds from Google
         let hoursCheckBusy = false;
 
@@ -3881,6 +3886,16 @@
         function getOpensAtMinutes(job) {
             const entry = job ? getContactEntry(job.name) : null;
             return entry ? parseHHMM(entry.opens_at) : null;
+        }
+        // Minutes before opening the driver may get there. Saved per customer in the customer editor
+        // (address_lookup/<name>/early_ok_min); 15 when not set.
+        function graceFromEntry(entry) {
+            const v = entry ? entry.early_ok_min : undefined;
+            const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+            return (isFinite(n) && n >= 0 && n <= GRACE_MAX_MINUTES) ? Math.round(n) : HOURS_GRACE_MINUTES;
+        }
+        function getGraceMinutes(job) {
+            return graceFromEntry(job ? getContactEntry(job.name) : null);
         }
         // Stop id -> estimated arrival (minutes after midnight), for stops in route order.
         // Start time + gas stop, then each leg's Google drive time + 3 min per stop.
@@ -3920,7 +3935,7 @@
         function isArrivalEarly(job, arrival) {
             if (typeof arrival !== 'number') return false;
             const opens = getOpensAtMinutes(job);
-            return opens !== null && (opens - arrival) > HOURS_GRACE_MINUTES;
+            return opens !== null && (opens - arrival) > getGraceMinutes(job);
         }
         // Closest unassigned stop to fromPoint. If we know when he leaves fromPoint, stops that are
         // already open by then (or have no hours) come first - they're sure to be open on arrival.
@@ -3933,7 +3948,7 @@
             if (departMinutes !== null) {
                 const openOnes = candidateIds.filter(id => {
                     const opens = getOpensAtMinutes(jobs[id]);
-                    return opens === null || (opens - departMinutes) <= HOURS_GRACE_MINUTES;
+                    return opens === null || (opens - departMinutes) <= getGraceMinutes(jobs[id]);
                 });
                 if (openOnes.length > 0) pool = openOnes;
             }
@@ -3991,7 +4006,7 @@
                 const job = jobs[id];
                 if (!p || !p.marker || !job) return;
                 const opens = getOpensAtMinutes(job);
-                const notOpenYet = departMinutes !== null && opens !== null && (opens - departMinutes) > HOURS_GRACE_MINUTES;
+                const notOpenYet = departMinutes !== null && opens !== null && (opens - departMinutes) > getGraceMinutes(job);
                 p.color = notOpenYet ? '#EF4444' : '#F59E0B';
                 if (p.circle) p.circle.setOptions({ fillColor: p.color, strokeColor: p.color });
                 p.marker.setLabel({
@@ -4037,7 +4052,7 @@
                 const secs = segmentDurationCache[segmentKey(prevPoint, dest)];
                 if (typeof secs !== 'number') { assignNumber(jobId); return; }
                 const arrival = departMinutes + secs / 60;
-                if ((opens - arrival) <= HOURS_GRACE_MINUTES) { assignNumber(jobId); return; }
+                if ((opens - arrival) <= getGraceMinutes(job)) { assignNumber(jobId); return; }
                 if (indicator) indicator.style.display = 'none';
                 const choice = await showChoiceModal(
                     `${job.name || 'This stop'} opens at ${formatMinutes(opens)}.\n\nDriver gets there about ${formatMinutes(arrival)} (${Math.round(opens - arrival)} min early).`,
@@ -4321,7 +4336,8 @@
         // ---------- PLAN AROUND OPENING TIMES ----------
         // Google's optimizer only knows distance, so with opening times the order is worked out here:
         // drive times between every pair of stops come from Google's route matrix, then the order with
-        // the least driving is searched for, where getting to a stop more than 15 min before it opens
+        // the least driving is searched for, where getting to a stop too early (more than the customer's
+        // early minutes before it opens, 15 unless changed in the customer editor)
         // costs a lot (EARLY_MINUTE_COST minutes of driving per minute early). The driver doesn't wait
         // anywhere, so a stop that can't be reached open is put as late as it can go.
         // Returns { order, earlyCount } or null (no drive times: Google's optimizer is used instead).
@@ -4378,6 +4394,7 @@
                 if (typeof arrivals[lastId] === 'number') depart = arrivals[lastId] + STOP_SERVICE_MINUTES;
             }
             const opens = ids.map(id => getOpensAtMinutes(jobs[id]));
+            const graces = ids.map(id => getGraceMinutes(jobs[id]));
             const backIdx = n; // column of the shop in mins
             // path: stop numbers 1..n in driving order
             const evaluate = path => {
@@ -4386,7 +4403,8 @@
                     const leg = mins[prev][k - 1];
                     drive += leg; t += leg;
                     const o = opens[k - 1];
-                    if (o !== null && o - t > HOURS_GRACE_MINUTES) { early += o - HOURS_GRACE_MINUTES - t; earlyCount++; }
+                    const g = graces[k - 1];
+                    if (o !== null && o - t > g) { early += o - g - t; earlyCount++; }
                     t += STOP_SERVICE_MINUTES;
                     prev = k;
                 }
@@ -4623,7 +4641,7 @@
                 scheduleAutoETA();
                 if (hoursPlan) {
                     showToast(hoursPlan.earlyCount === 0
-                        ? 'Route planned so the driver gets to every stop with an opening time when it\'s open (up to 15 min early).'
+                        ? 'Route planned so the driver gets to every stop with an opening time when it\'s open (up to 15 min early, or the customer\'s own early minutes).'
                         : `Route planned around opening times. ${hoursPlan.earlyCount} stop${hoursPlan.earlyCount === 1 ? '' : 's'} can't be reached open, so ${hoursPlan.earlyCount === 1 ? 'it is' : 'they are'} as late as possible and shown in red.`,
                         hoursPlan.earlyCount > 0, { duration: 7000 });
                 }
@@ -7958,6 +7976,14 @@
             document.getElementById('customer-name').value = customerEdit.oldName;
             document.getElementById('customer-address').value = address;
             document.getElementById('customer-city').value = city;
+            // Early minutes: blank means the usual 15.
+            const early = data ? graceFromEntry(data) : HOURS_GRACE_MINUTES;
+            customerEdit.originalEarly = early;
+            document.getElementById('customer-early').value = early;
+            const opensText = data && parseHHMM(data.opens_at) !== null ? formatMinutes(parseHHMM(data.opens_at)) : '';
+            document.getElementById('customer-early-hint').textContent = opensText
+                ? `Opens at ${opensText}. Auto optimize puts this stop later in the route if the driver would get there earlier than this. 15 is the usual.`
+                : 'Only used when the customer has an opening time (set in the stop notes). 15 is the usual.';
             // Only a customer already in address lookup can be deleted.
             document.getElementById('customer-delete').hidden = !customerEdit.key;
             document.getElementById('suggestions').style.display = 'none';
@@ -8174,8 +8200,13 @@
             // Another customer already has this name (capital letters don't count): don't merge.
             const taken = findContactKey(name);
             if (taken && taken !== ed.key) { showToast(`"${taken}" is already saved. Use a different name, or edit that customer instead.`, true); return; }
+            const earlyText = String(document.getElementById('customer-early').value || '').trim();
+            const earlyNum = earlyText === '' ? HOURS_GRACE_MINUTES : Number(earlyText);
+            if (!isFinite(earlyNum) || earlyNum < 0 || earlyNum > GRACE_MAX_MINUTES) { showToast(`Early minutes must be from 0 to ${GRACE_MAX_MINUTES}.`, true); return; }
+            const early = Math.round(earlyNum);
             const spot = customerEditSpot();
-            const fields = { address: address, city: city, last_edit_by: currentUser, lat: spot ? spot.lat : null, lng: spot ? spot.lng : null };
+            const fields = { address: address, city: city, last_edit_by: currentUser, lat: spot ? spot.lat : null, lng: spot ? spot.lng : null,
+                early_ok_min: early === HOURS_GRACE_MINUTES ? null : early };
             let write;
             if (!ed.key || newKey === ed.key) {
                 write = db.ref('address_lookup').child(newKey).update(fields);
@@ -8196,6 +8227,8 @@
             else if (after.name !== before.name) changes.push('Renamed');
             if (after.address !== before.address || after.city !== before.city) changes.push('Address changed');
             if (after.exact_spot !== before.exact_spot) changes.push(spot ? 'Exact spot set' : 'Exact spot removed');
+            const earlyChanged = early !== (ed.originalEarly === undefined ? HOURS_GRACE_MINUTES : ed.originalEarly);
+            if (earlyChanged) changes.push(`Can arrive early changed to ${early} min`);
 
             // Stops for this customer that are still on the list.
             const oldMatch = lookupKey(ed.oldName).toLowerCase();
