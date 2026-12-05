@@ -904,6 +904,67 @@
         #undo-add.is-visible .undo-bar { animation: undo-run var(--undo-ms, 2500ms) linear both; }
         @keyframes undo-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
+        /* ---------- TOP BAR: picked driver, Delete, Save ---------- */
+        .driver-pick {
+            flex: 1 1 auto; min-width: 0; max-width: 190px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+            padding: 5px 11px; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; text-align: left; line-height: 1.15;
+            color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
+            box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; transition: transform .15s var(--spring);
+        }
+        .driver-pick:active { transform: scale(.96); }
+        .driver-pick-name { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 16px; font-weight: 900; letter-spacing: .04em; }
+        #driver-pick-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .driver-pick-chev { flex: none; font-size: 13px; }
+        .driver-pick-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; opacity: .8; font-variant-numeric: tabular-nums; }
+        .driver-pick-meta:empty { display: none; }
+        /* The picked driver's save status as a coloured ring, same colours as the driver list */
+        .driver-pick.status-sent { box-shadow: 0 0 0 2px #22c55e, 0 6px 16px -8px rgba(245,197,24,0.8); }
+        .driver-pick.status-changed { box-shadow: 0 0 0 2px #f59e0b, 0 6px 16px -8px rgba(245,197,24,0.8); }
+        .driver-pick.status-changed .driver-pick-meta::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+        .driver-pick.status-unsent { box-shadow: 0 0 0 2px #dc2626, 0 6px 16px -8px rgba(245,197,24,0.8); }
+        .driver-pick.status-unsent .driver-pick-meta { color: #991b1b; opacity: 1; }
+        .driver-pick.is-empty { color: var(--accent); background: transparent; border: 1.5px dashed var(--accent); box-shadow: none; }
+        .hdr-btn {
+            display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 11px; border-radius: 12px; cursor: pointer;
+            font-family: inherit; font-size: 14.5px; font-weight: 800; background: var(--input-bg); box-shadow: var(--shadow-soft), var(--hairline);
+            transition: transform .15s var(--spring), border-color .2s;
+        }
+        .hdr-btn svg { width: 18px; height: 18px; flex: none; }
+        .hdr-btn:active { transform: scale(.94); }
+        .hdr-save { color: #60a5fa; border: 1px solid rgba(59,130,246,0.6); }
+        .hdr-delete { color: #fb923c; border: 1px solid rgba(249,115,22,0.6); }
+        body.light-mode .hdr-save { color: #1d4ed8; }
+        body.light-mode .hdr-delete { color: #c2410c; }
+        @media (max-width: 374px) {
+            .hdr-btn { width: 40px; padding: 0; justify-content: center; }
+            .hdr-btn span { display: none; }
+        }
+        /* Share and the loading list float where Save and Delete used to be */
+        #share-btn { bottom: 379.5px; animation-delay: .35s; }
+        #list-btn { bottom: 324.5px; animation-delay: .4s; }
+        /* ---------- DRIVER LIST (opened from the top bar) ---------- */
+        .driver-sheet-overlay { align-items: flex-start; }
+        .driver-sheet { width: min(440px, calc(100% - 20px)); margin: 70px auto 0; }
+        .driver-sheet .driver-bar { flex-direction: column; gap: 7px; overflow: visible; margin: 0; padding: 0; }
+        .driver-sheet .driver-btn {
+            flex: none; flex-direction: row; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 14px;
+            font-size: 17px; border-radius: 12px; border-width: 1.5px;
+        }
+        .driver-sheet .driver-btn-meta { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.05); }
+        body.light-mode .driver-sheet .driver-btn-meta { background: rgba(15,23,42,0.05); }
+        .driver-sheet .driver-btn.status-sent .driver-btn-meta { background: rgba(34,197,94,0.12); }
+        .driver-sheet .driver-btn.status-changed .driver-btn-meta { background: rgba(245,158,11,0.14); }
+        .driver-sheet .driver-btn.status-unsent .driver-btn-meta { background: rgba(239,68,68,0.14); }
+        .driver-sheet .driver-btn.status-none .driver-btn-meta { color: var(--faint); background: none; }
+        .driver-sheet .driver-btn.is-picked .driver-btn-meta { background: rgba(26,19,0,0.14); }
+        .driver-sheet-actions { display: flex; gap: 8px; margin-top: 4px; }
+        .driver-sheet-actions .driver-btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 8px 6px; font-size: 15px; }
+        @media (max-width: 374px) { .driver-sheet-actions .driver-btn { font-size: 14px; } }
+        .settings-teach-btn {
+            display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+            font-family: inherit; font-size: 15px; font-weight: 800; color: #60a5fa; background: var(--input-bg); border: 1px solid rgba(59,130,246,0.55);
+        }
+        body.light-mode .settings-teach-btn { color: #1d4ed8; }
         /* ---------- SETTINGS, DRIVER CHIP, PILL EXTRAS ---------- */
         .driver-bar { display: flex; gap: 4px; overflow-x: auto; margin: -4px -2px 12px; padding: 2px 2px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
         .driver-bar::-webkit-scrollbar { display: none; }
@@ -1139,25 +1200,14 @@
 
     <!-- Header -->
     <header>
-    <div class="brand">
-        <img src="icon2.png" class="header-logo" alt="Logo" onclick="toggleTheme()" title="Toggle light/dark theme">
-        <div class="brand-text" aria-label="Route Planner">
-            <span class="shiny-text">ROUTE</span><span class="shiny-text">PLANNER</span>
-        </div>
-    </div>
+    <!-- Whose route this is: tap to pick another driver (their status shows under the name) -->
+    <button type="button" id="driver-pick" class="driver-pick status-none" onclick="openDriverSheet()" aria-haspopup="dialog" title="Pick the driver">
+        <span class="driver-pick-name"><span id="driver-pick-label">PICK DRIVER</span> <span class="driver-pick-chev" aria-hidden="true">▾</span></span>
+        <span id="driver-pick-meta" class="driver-pick-meta"></span>
+    </button>
     <div class="header-actions">
-        <!-- Teach the mic (voice learner) -->
-        <button id="voice-learn-open" class="map-btn" onclick="openVoiceLearner()" aria-label="Teach the mic" title="Teach the mic a customer's name">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="8" y="2.5" width="6" height="11" rx="3"/><path d="M4.5 10.5a6.5 6.5 0 0 0 13 0M11 17v4"/><path d="M19.5 3.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" fill="currentColor" stroke="none"/>
-            </svg>
-        </button>
-        <button id="share-btn" class="map-btn" onclick="shareRoute()" aria-label="Share" title="Share route">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-        </button>
-        <button id="list-btn" class="map-btn" onclick="openContactListModal()" aria-label="Contact list" title="Contact list">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h6"/></svg>
-        </button>
+        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg><span>Delete</span></button>
+        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save</span></button>
         <button id="settings-btn" class="map-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
@@ -1200,11 +1250,6 @@
           <div id="stop-panel-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the stop panel" title="Drag to resize. Double-tap for normal size."><span></span></div>
         </div>
 
-            <!-- The drivers: always here, under the stop panel (Save / Delete / Clear float on the right) -->
-            <div class="route-controls">
-                <!-- Drivers: tap one to show their list. Each shows how far they are today. -->
-                <div id="driver-bar" class="driver-bar" role="group" aria-label="Driver for this route"></div>
-            </div>
 
             <!-- Saved Routes Pills - Collapsible -->
             <!-- Hidden: the driver buttons above show each driver's saved route (tap a button to open it; delete with the Delete button) -->
@@ -1400,12 +1445,28 @@
     </div>
 
     <!-- Settings -->
+    <!-- Driver picker: opened by the driver name in the top bar. One row per driver with whether
+         their route is saved, then Move and + New. Tapping a driver shows their list. -->
+    <div id="driver-sheet" class="sheet-overlay driver-sheet-overlay" onpointerdown="driverSheetDownOnBackdrop = (event.target === this)" onclick="if (event.target === this && driverSheetDownOnBackdrop) closeDriverSheet()">
+        <div class="dialog-panel driver-sheet" role="dialog" aria-modal="true" aria-labelledby="driver-sheet-title">
+            <div class="static-note-header">
+                <span id="driver-sheet-title" class="customer-title">Who is this route for?</span>
+                <button type="button" class="static-note-close" onclick="closeDriverSheet()" aria-label="Close">✕</button>
+            </div>
+            <div id="driver-bar" class="driver-bar" role="group" aria-label="Driver for this route"></div>
+        </div>
+    </div>
+
     <div id="settings-overlay" class="sheet-overlay" onpointerdown="settingsDownOnBackdrop = (event.target === this)" onclick="if (event.target === this && settingsDownOnBackdrop) closeSettings()">
         <div class="dialog-panel settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <div class="static-note-header">
                 <span id="settings-title" class="customer-title">Settings</span>
                 <button type="button" class="static-note-close" onclick="closeSettings()" aria-label="Close">✕</button>
             </div>
+            <button type="button" class="settings-teach-btn" onclick="closeSettings(); openVoiceLearner()">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2.5" width="6" height="11" rx="3"/><path d="M4.5 10.5a6.5 6.5 0 0 0 13 0M11 17v4"/><path d="M19.5 3.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" fill="currentColor" stroke="none"/></svg>
+                Teach the mic a customer's name
+            </button>
             <div class="settings-section">
                 <h4>Drivers</h4>
                 <p class="settings-help">Type each driver's sign-in name (the part of their email before @), so Route Helper finds their route. Ticked drivers show when you pick a driver.</p>
@@ -1535,8 +1596,13 @@
     <button id="mic-btn-bottom" class="fab" onclick="quickVoiceAdd()" aria-label="Say a customer name to add it. Hold to paste or say a list." title="Tap: say a name. Hold: paste or say a list."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button>
 
     <!-- Save, Delete and Clear (above the mic), smaller and icon only -->
-    <button id="save-btn-float" class="fab fab-sm" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
-    <button id="delete-btn-float" class="fab fab-sm" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+    <!-- Share and the loading list (Save and Delete are in the top bar) -->
+    <button id="share-btn" class="fab fab-sm" onclick="shareRoute()" aria-label="Share" title="Share route">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </button>
+    <button id="list-btn" class="fab fab-sm" onclick="openContactListModal()" aria-label="Loading list" title="Loading list">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h6"/></svg>
+        </button>
     <button id="map-fab" class="fab" onclick="makeRouteFromMain()" aria-label="Map. Tap to make the route" title="Map: tap to make the route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
     <button id="clear-btn-float" class="fab fab-sm" onclick="clearAllJobs()" aria-label="Clear the list" title="Clear the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
 
@@ -2749,13 +2815,7 @@
         function attachStopCardListeners(container) {
             container.querySelectorAll('.job-item').forEach(item => {
                 setupStopHold(item);
-                item.addEventListener('click', function(e) {
-                    if (e.target.closest('.drag-grip, .job-type-toggle')) return;
-                    if (Date.now() < dragClickGuardUntil || Date.now() < stopHoldGuardUntil) return;
-                    const jobId = this.dataset.id;
-                    if (!jobId) return;
-                    openDetailsModal(jobId);
-                });
+                // Tapping a stop does nothing (the details pop-up was removed). Hold still deletes it.
                 const grip = item.querySelector('.drag-grip');
                 if (grip) grip.addEventListener('pointerdown', startStopDrag);
             });
@@ -6992,22 +7052,25 @@
             // A driver picked earlier who isn't ticked in Settings any more still shows, so it's clear who's picked
             if (currentDriver && !list.some(d => d.key === currentDriver)) list.unshift({ key: currentDriver, label: driverLabel(currentDriver) });
             if (list.length === 0) {
-                bar.innerHTML = '<button type="button" class="driver-btn is-new" onclick="addDriverFromBar()" title="Add a new driver">+ New driver</button>';
+                bar.innerHTML = '<button type="button" class="driver-btn is-new" onclick="closeDriverSheet(); addDriverFromBar()" title="Add a new driver">+ New driver</button>';
+                updateDriverPick('', 'none', '');
                 return;
             }
             const kept = readDriverLists();
+            let pickedStatus = 'none', pickedMeta = '';
             bar.innerHTML = list.map(d => {
                 const route = savedRoutesCache && savedRoutesCache[d.key];
                 const draft = draftRoutesCache && draftRoutesCache[d.key];
                 // A list on this phone with changes not saved yet
                 const local = d.key === currentDriver ? { n: Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length, changed: listChanged }
                     : { n: listStopCount(kept[d.key]), changed: !!(kept[d.key] && kept[d.key].listChanged) };
-                let status = 'none', meta = '';
-                if (pendingRouteSaves[d.key]) { status = 'unsent'; meta = 'not sent'; }
-                else if (local.changed && local.n > 0) { status = 'changed'; meta = String(local.n); }
-                else if (route && route.stops && isSameDay(route.timestamp)) { status = 'sent'; meta = '✓ ' + Object.keys(route.stops).length; }
-                else if (draft && draft.stops) { status = 'draft'; meta = 'draft'; }
-                else if (route && route.stops) { status = 'old'; meta = formatSavedTime(route.timestamp); }
+                // Whether their route is saved to the database, in words
+                let status = 'none', meta = 'Nothing yet';
+                if (pendingRouteSaves[d.key]) { status = 'unsent'; meta = 'Not sent'; }
+                else if (local.changed && local.n > 0) { status = 'changed'; meta = `${local.n} not saved`; }
+                else if (route && route.stops && isSameDay(route.timestamp)) { status = 'sent'; meta = `✓ Saved · ${Object.keys(route.stops).length}`; }
+                else if (draft && draft.stops) { status = 'draft'; meta = 'Unfinished'; }
+                else if (route && route.stops) { status = 'old'; meta = 'Last: ' + formatSavedTime(route.timestamp); }
                 const titles = {
                     changed: `${local.n} stops on this phone, not saved yet`,
                     sent: route && route.stops ? `Route saved and sent today, ${Object.keys(route.stops).length} stops` : '',
@@ -7017,13 +7080,41 @@
                     none: 'Nothing saved yet'
                 };
                 const picked = d.key === currentDriver;
-                const title = titles[status] + (picked && local.n > 0 ? '. Tap to move these stops to another driver.' : '. Tap to open their route.');
-                return `<button type="button" class="driver-btn status-${status}${picked ? ' is-picked' : ''}" data-key="${escapeHtml(d.key)}" aria-pressed="${picked}" title="${escapeHtml(title)}" onclick="tapDriverButton(${jsArg(d.key)})"><span class="driver-btn-name">${escapeHtml(d.label)}</span>${meta ? `<span class="driver-btn-meta">${escapeHtml(meta)}</span>` : ''}</button>`;
+                if (picked) { pickedStatus = status; pickedMeta = meta; }
+                return `<button type="button" class="driver-btn status-${status}${picked ? ' is-picked' : ''}" data-key="${escapeHtml(d.key)}" aria-pressed="${picked}" title="${escapeHtml(titles[status])}" onclick="pickDriverFromSheet(${jsArg(d.key)})"><span class="driver-btn-name">${escapeHtml(d.label)}</span><span class="driver-btn-meta">${escapeHtml(meta)}</span></button>`;
             }).join('')
+                + '<div class="driver-sheet-actions">'
                 // The picked driver has stops on screen: a Move button to put them on another driver
                 + (currentDriver && Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup')
-                    ? `<button type="button" class="driver-btn is-move" onclick="moveFromBar()" title="Move these stops to another driver">⇄ Move</button>` : '')
-                + '<button type="button" class="driver-btn is-new" onclick="addDriverFromBar()" title="Add a new driver">+ New</button>';
+                    ? `<button type="button" class="driver-btn is-move" onclick="closeDriverSheet(); moveFromBar()" title="Move these stops to another driver">⇄ Move stops</button>` : '')
+                + '<button type="button" class="driver-btn is-new" onclick="closeDriverSheet(); addDriverFromBar()" title="Add a new driver">+ New driver</button>'
+                + '</div>';
+            updateDriverPick(currentDriver, pickedStatus, pickedMeta);
+        }
+        // The driver name in the top bar: who is picked, and whether their route is saved
+        function updateDriverPick(key, status, meta) {
+            const btn = document.getElementById('driver-pick');
+            if (!btn) return;
+            btn.className = 'driver-pick status-' + (key ? status : 'none') + (key ? '' : ' is-empty');
+            document.getElementById('driver-pick-label').textContent = key ? driverLabel(key).toUpperCase() : 'PICK DRIVER';
+            document.getElementById('driver-pick-meta').textContent = key ? meta : '';
+            btn.title = key ? `${driverLabel(key)}: ${meta}. Tap to pick another driver.` : 'Pick the driver';
+        }
+        let driverSheetDownOnBackdrop = false;
+        function openDriverSheet() {
+            updateDriverChip();
+            document.getElementById('driver-sheet').classList.add('is-open');
+        }
+        function closeDriverSheet() {
+            document.getElementById('driver-sheet').classList.remove('is-open');
+        }
+        // A driver tapped in the list. The picked driver with stops on screen just closes the list
+        // (Move stops is its own button there).
+        function pickDriverFromSheet(key) {
+            closeDriverSheet();
+            const onScreen = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            if (key === currentDriver && onScreen) return;
+            tapDriverButton(key);
         }
         // "+ New" asks for a name and adds that driver to Settings for good (same as adding it there),
         // then picks them.
