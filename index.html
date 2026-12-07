@@ -906,7 +906,7 @@
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
         /* ---------- TOP BAR: picked driver, Delete, Save ---------- */
         .driver-pick {
-            flex: 1 1 auto; min-width: 0; max-width: 190px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+            flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
             padding: 5px 11px; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; text-align: left; line-height: 1.15;
             color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; transition: transform .15s var(--spring);
@@ -923,22 +923,23 @@
         .driver-pick.status-changed .driver-pick-meta::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
         .driver-pick.status-unsent { box-shadow: 0 0 0 2px #dc2626, 0 6px 16px -8px rgba(245,197,24,0.8); }
         .driver-pick.status-unsent .driver-pick-meta { color: #991b1b; opacity: 1; }
+        @media (max-width: 380px) {
+            .driver-pick { padding: 5px 9px; }
+            .driver-pick-name { letter-spacing: .02em; }
+        }
         .driver-pick.is-empty { color: var(--accent); background: transparent; border: 1.5px dashed var(--accent); box-shadow: none; }
+        /* Save and Delete are icon-only (no words) so the driver button gets the room */
         .hdr-btn {
-            display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 11px; border-radius: 12px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 12px; cursor: pointer;
             font-family: inherit; font-size: 14.5px; font-weight: 800; background: var(--input-bg); box-shadow: var(--shadow-soft), var(--hairline);
             transition: transform .15s var(--spring), border-color .2s;
         }
-        .hdr-btn svg { width: 18px; height: 18px; flex: none; }
+        .hdr-btn svg { width: 20px; height: 20px; flex: none; }
         .hdr-btn:active { transform: scale(.94); }
         .hdr-save { color: #60a5fa; border: 1px solid rgba(59,130,246,0.6); }
         .hdr-delete { color: #fb923c; border: 1px solid rgba(249,115,22,0.6); }
         body.light-mode .hdr-save { color: #1d4ed8; }
         body.light-mode .hdr-delete { color: #c2410c; }
-        @media (max-width: 374px) {
-            .hdr-btn { width: 40px; padding: 0; justify-content: center; }
-            .hdr-btn span { display: none; }
-        }
         /* Share and the loading list float where Save and Delete used to be */
         #share-btn { bottom: 379.5px; animation-delay: .35s; }
         #list-btn { bottom: 324.5px; animation-delay: .4s; }
@@ -1206,8 +1207,8 @@
         <span id="driver-pick-meta" class="driver-pick-meta"></span>
     </button>
     <div class="header-actions">
-        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg><span>Delete</span></button>
-        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save</span></button>
+        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
         <button id="settings-btn" class="map-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
