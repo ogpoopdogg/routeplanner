@@ -12,6 +12,8 @@ website, every change merged to `main` reaches the phone the next time the app o
   `ogpoopdogg.github.io/.well-known/assetlinks.json`; if the key changes, update that file
   and the fingerprint check in the workflow, or the app shows a browser address bar.
 - Package id: `ca.eandccourier.routeplanner`.
-- Mic (speech recognition), location, Firebase sign-in and saved data all run in Chrome, so
-  they behave as they do in the Chrome browser. A plain Android WebView would not support the
-  speech recognition the mic button uses, which is why this is a TWA.
+- The page is rendered by Chrome itself ("in exactly the same way as a user would see it in
+  their browser", https://developer.chrome.com/docs/android/trusted-web-activity), so the mic's
+  speech recognition, location, Firebase sign-in and saved data behave as in Chrome. A plain
+  Android WebView wrapper was not used because speech recognition support there is unreliable
+  and could not be confirmed.
