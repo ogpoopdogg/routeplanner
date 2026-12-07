@@ -1,0 +1,41 @@
+{
+  "packageId": "ca.eandccourier.routeplanner",
+  "host": "app.eandccourier.ca",
+  "name": "E&C Route Planner",
+  "launcherName": "Route Planner",
+  "display": "standalone",
+  "themeColor": "#111827",
+  "themeColorDark": "#111827",
+  "navigationColor": "#111827",
+  "navigationColorDark": "#111827",
+  "navigationDividerColor": "#111827",
+  "navigationDividerColorDark": "#111827",
+  "backgroundColor": "#111827",
+  "enableNotifications": false,
+  "startUrl": "/routeplanner/",
+  "iconUrl": "https://app.eandccourier.ca/routeplanner/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./routeplanner-release.jks",
+    "alias": "routeplanner"
+  },
+  "appVersionCode": 1,
+  "appVersionName": "1.0.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-core",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://app.eandccourier.ca/routeplanner/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": []
+}

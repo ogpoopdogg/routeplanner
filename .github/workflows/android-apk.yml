@@ -1,0 +1,99 @@
+# Builds the Route Planner Android app (APK) and puts it on the Releases page.
+#
+# The app is a thin shell (a Trusted Web Activity) that opens
+# https://app.eandccourier.ca/routeplanner/ in Chrome, full screen. Changes to the website
+# reach the phone on their own the next time the app opens, so this only needs to run when
+# something in the android/ folder changes, or by hand from the Actions tab.
+#
+# Download link for the newest APK (always the same):
+#   https://github.com/ogpoopdogg/routeplanner/releases/latest/download/RoutePlanner.apk
+#
+# Signing: the key and its password live only in two repository secrets,
+# ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (never in the code). Keep using the
+# same key, or a phone that has the app must uninstall it before installing a new one, and the
+# key's fingerprint must match /.well-known/assetlinks.json on app.eandccourier.ca.
+name: Build Android app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  # On a pull request it only checks that the app still builds (no signing, nothing released).
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEY_ALIAS: routeplanner
+      APP_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the signing key secrets are there
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PW" ]; then
+            echo "::error::The ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD secret is missing. Add both under Settings > Secrets and variables > Actions, then run this again."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/wrapper-validation@v4
+
+      - name: Build the signed APK
+        if: github.event_name != 'pull_request'
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Build check only (pull request)
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Check the signature matches assetlinks.json
+        if: github.event_name != 'pull_request'
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          grep -qi "SHA-256 digest: 7067b2668481a4ff4327ebe7b8ed5c1dc26bda89c1f1c751fd75e19832b7e173" "$RUNNER_TEMP/certs.txt" \
+            || { echo "::error::The APK was signed with a different key than the one in assetlinks.json."; exit 1; }
+          cp "$APK" RoutePlanner.apk
+
+      - name: Put it on the Releases page
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-${{ github.run_number }}"
+          gh release create "$TAG" RoutePlanner.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Route Planner app (build ${{ github.run_number }})" \
+            --notes "Install on Android: open https://github.com/${{ github.repository }}/releases/latest/download/RoutePlanner.apk on the phone, then open the downloaded file. Website changes reach the app by themselves; you only need this file to install the app the first time." \
+            --latest

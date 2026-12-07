@@ -8415,6 +8415,30 @@
             else if (customerEdit) closeCustomerEditor();
         });
 
+        // ---------- APP UPDATES ----------
+        // sw.js downloads the newest page every time the app opens (website and Android app
+        // alike), so a merged change shows on the next open. If the app is left open in the
+        // background, coming back to it checks for a newer page and offers a Refresh instead
+        // of reloading by itself, so nothing half-done is lost.
+        if ('serviceWorker' in navigator) {
+            let rpUpdateReady = false;
+            const rpOfferUpdate = () => {
+                rpUpdateReady = true;
+                showToast('A new version of Route Planner is ready.', false, { actionLabel: 'Refresh', onAction: () => location.reload(), duration: 60000 });
+            };
+            navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker registration failed:', err));
+            navigator.serviceWorker.addEventListener('message', (e) => {
+                if (e.data && e.data.type === 'rp-page-updated') rpOfferUpdate();
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState !== 'visible' || !navigator.serviceWorker.controller) return;
+                if (rpUpdateReady) { rpOfferUpdate(); return; }
+                const url = new URL(location.href.split('#')[0]);
+                url.searchParams.set('rp-check', '1');
+                fetch(url.href, { cache: 'no-cache' }).catch(() => {});
+            });
+        }
+
     </script>
 </body>
 </html>
