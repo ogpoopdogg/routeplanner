@@ -1833,9 +1833,20 @@
                 .catch(err => { ecReportFailedSignIn(email, err); showAlertModal("Login Failed: " + err.message); });
         }
 
+        // Only these sign-in emails may use Route Planner (Justin, 2026-12-08). Other staff accounts
+        // still work in Route Helper and the other E&C apps; this page alone turns them away.
+        // Lower case; compared without regard to capitals or spaces.
+        const ROUTE_PLANNER_ALLOWED_EMAILS = ['justin@ec.com'];
+
         auth.onAuthStateChanged(user => {
             if (user) {
-                const email = user.email;
+                const email = String(user.email || '');
+                if (!ROUTE_PLANNER_ALLOWED_EMAILS.includes(email.trim().toLowerCase())) {
+                    showAlertModal("ACCESS DENIED");
+                    ecReportRefusedSignIn(user, 'Not on the Route Planner allowed list').then(() => auth.signOut());
+                    document.getElementById('login-overlay').style.display = 'flex';
+                    return;
+                }
                 const username = email.split('@')[0].toLowerCase();
                 db.ref(`roles/${username}/command`).once('value').then(snap => {
                     if (snap.val() === true) {
