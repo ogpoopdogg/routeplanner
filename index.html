@@ -128,7 +128,7 @@
             background-size: 200% auto; color: transparent; -webkit-background-clip: text; background-clip: text;
             animation: shimmer-text 6s linear infinite;
         }
-        .header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
+        .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
         /* Icon buttons in the header (route / ETA / map) */
         .map-btn {
@@ -917,10 +917,11 @@
         #undo-add.is-visible .undo-bar { animation: undo-run var(--undo-ms, 2500ms) linear both; }
         @keyframes undo-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
-        /* ---------- TOP BAR: picked driver, Delete, Save ---------- */
+        /* ---------- TOP BAR: Settings, Delete, Save | picked driver | Teach the mic ---------- */
+        /* Top bar: Settings, Delete, Save on the left; driver button, then pink Teach the mic in the far right corner (thumb reach) */
         .driver-pick {
-            flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
-            padding: 5px 11px; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; text-align: left; line-height: 1.15;
+            flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px;
+            padding: 5px 11px; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; text-align: right; line-height: 1.15;
             color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; transition: transform .15s var(--spring);
         }
@@ -949,6 +950,9 @@
         }
         .hdr-btn svg { width: 20px; height: 20px; flex: none; }
         .hdr-btn:active { transform: scale(.94); }
+        .hdr-teach { color: #f472b6; border: 1px solid rgba(236,72,153,0.7); }
+        body.light-mode .hdr-teach { color: #db2777; }
+        @media (max-width: 340px) { .hdr-btn, #settings-btn { width: 37px; height: 37px; min-width: 37px; min-height: 37px; } .header-actions { gap: 4px !important; } header { gap: 6px !important; } }
         .hdr-save { color: #60a5fa; border: 1px solid rgba(59,130,246,0.6); }
         .hdr-delete { color: #fb923c; border: 1px solid rgba(249,115,22,0.6); }
         body.light-mode .hdr-save { color: #1d4ed8; }
@@ -956,6 +960,12 @@
         /* Share and the loading list float where Save and Delete used to be */
         #share-btn { bottom: 379.5px; animation-delay: .35s; }
         #list-btn { bottom: 324.5px; animation-delay: .4s; }
+        /* After a route is made and numbered the List button pulses and glows until it's tapped once */
+        #list-btn.list-glow { color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 18px -2px rgba(245,197,24,0.85); }
+        #list-btn.list-glow::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid var(--accent); pointer-events: none; animation: list-glow-ring 1.4s ease-out infinite; }
+        @keyframes list-glow-ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.55); opacity: 0; } }
+        body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
+        body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
         .driver-sheet-overlay { align-items: flex-start; }
         .driver-sheet { width: min(440px, calc(100% - 20px)); margin: 70px auto 0; }
@@ -1219,18 +1229,19 @@
 
     <!-- Header -->
     <header>
+    <div class="header-actions">
+        <button id="settings-btn" class="map-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
+    </div>
     <!-- Whose route this is: tap to pick another driver (their status shows under the name) -->
     <button type="button" id="driver-pick" class="driver-pick status-none" onclick="openDriverSheet()" aria-haspopup="dialog" title="Pick the driver">
         <span class="driver-pick-name"><span id="driver-pick-label">PICK DRIVER</span> <span class="driver-pick-chev" aria-hidden="true">▾</span></span>
         <span id="driver-pick-meta" class="driver-pick-meta"></span>
     </button>
-    <div class="header-actions">
-        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
-        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
-        <button id="settings-btn" class="map-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </button>
-    </div>
+    <button id="teach-btn-hdr" class="hdr-btn hdr-teach" onclick="openVoiceLearner()" aria-label="Teach the mic" title="Teach the mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg></button>
 </header>
 
     <!-- Input fields with autocomplete -->
@@ -4719,6 +4730,7 @@
                 routeState.assignedIndices = newAssigned;
                 routeState.isFinalized = true;
                 routeState.autoOptimized = true;
+                setListGlow(true);
                 markListChanged();
                 isOrderingMode = false;
                 stopPulsingAll();
@@ -4796,9 +4808,15 @@
             }
         }
 
+        // The List button glows and pulses each time a route is made and numbered, until it's tapped once
+        function setListGlow(on) {
+            const btn = document.getElementById('list-btn');
+            if (btn) btn.classList.toggle('list-glow', !!on);
+        }
         function finalizeRoute() {
             markListChanged();
             routeState.isFinalized = true;
+            setListGlow(true);
             isOrderingMode = false;
             stopPulsingAll();
             updateOrderingOverlays();
@@ -4847,6 +4865,7 @@
             const count = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
             const made = routeState.isFinalized && routeState.order.length > 0;
             btn.classList.toggle('is-glowing', count > 0 && !made);
+            if (!made) setListGlow(false);
         }
         function updateCreateRouteButton() {
             updateMakeRouteButton();
@@ -6041,6 +6060,7 @@
         }
 
         function openContactListModal() {
+            setListGlow(false);
             const names = getCurrentStopNames();
             const listDriver = getContactListDriver();
             if (listDriver) db.ref('developer/route_planner/contact_lists/' + listDriver).set({ names: names, count: names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: listDriver }).catch(err => console.warn('Contact list save failed:', err));
