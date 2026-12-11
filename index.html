@@ -595,19 +595,11 @@
         }
         #contact-list-close:hover { transform: rotate(90deg); }
         #contact-list-close:active { transform: scale(.9); }
-        /* Text size buttons, left of the close button. The list starts below them. */
-        #contact-list-size { position: fixed; top: 16px; right: 72px; z-index: 10001; display: flex; gap: 8px; }
-        #contact-list-size button {
-            height: 46px; min-width: 52px; padding: 0 10px; border-radius: 14px; cursor: pointer; font: 800 18px Inter, sans-serif; line-height: 1;
-            color: var(--text); background: var(--input-bg); border: 1px solid var(--border-strong);
-            transition: transform .2s var(--spring);
-        }
-        #contact-list-size button:active { transform: scale(.9); }
-        #contact-list-size button:disabled { opacity: .35; }
-        #contact-list-size #list-size-fit { font-size: 14px; }
-        #contact-list-size #list-size-fit.on { color: #fff; background: linear-gradient(180deg, #60a5fa, #2563eb); border-color: transparent; }
         /* "safe center": if the text is made bigger than the page, the list scrolls from the top instead of losing its first names */
-        #contact-list-items { flex: 1; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; align-items: flex-start; overflow-x: hidden; overflow-y: auto; padding: 70px 12px 6px; box-sizing: border-box; }
+        #contact-list-items { flex: 1; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; align-items: flex-start; overflow-x: hidden; overflow-y: auto; padding: 70px 12px 6px; box-sizing: border-box;
+            /* Two-finger pinch changes the text size (handled in JS); one finger still scrolls. The page itself never zooms. */
+            touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+        #contact-list-modal { touch-action: pan-y; }
         /* Each name stays on one line; a long one is cut off at the right edge */
         .contact-list-line { flex: 0 0 auto; width: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: clip; font-weight: 700; color: var(--text); letter-spacing: -0.01em; animation: rise-in .35s var(--ease) both; }
         .contact-list-line:nth-child(even) { color: var(--card-text); }
@@ -1219,11 +1211,6 @@
     <!-- Full-screen Contact List Modal -->
     <div id="contact-list-modal">
         <button id="contact-list-close" onclick="closeContactListModal()" aria-label="Close">&times;</button>
-        <div id="contact-list-size">
-            <button id="list-size-down" onclick="stepContactListFont(-1)" aria-label="Smaller text">A&minus;</button>
-            <button id="list-size-fit" onclick="stepContactListFont(0)" aria-label="Biggest text that fits on one page">Fit</button>
-            <button id="list-size-up" onclick="stepContactListFont(1)" aria-label="Bigger text">A+</button>
-        </div>
         <div id="contact-list-items"></div>
     </div>
 
@@ -6083,37 +6070,86 @@
             releaseContactListWakeLock();
         }
 
-        // Text size steps picked with the A- / A+ buttons on the list. 0 = "Fit": the biggest size where every
-        // name still fits on one page. Each step is 10% bigger or smaller than that. Names never wrap; long ones
-        // are cut off at the right edge. Kept in the database (settings/listFontStep) like the other screen settings.
-        const LIST_FONT_STEP_MIN = -6, LIST_FONT_STEP_MAX = 12;
+        // Text size of the list, changed by pinching with two fingers (like other apps). 1 = "Fit": the biggest size
+        // where every name still fits on one page; pinching makes it 0.4 to 2.2 times that (the same range the old
+        // A- / A+ buttons had). Near Fit it snaps to Fit, and a double tap goes back to Fit. Names never wrap; long
+        // ones are cut off at the right edge. Kept in the database (settings/listFontScale) like the other screen settings.
         function contactListFitSize(lineCount, availableHeight) {
             // Line height is 1.3 x the text size, so this many lines fill the page.
             return Math.max(10, Math.min(appSettings.listMaxFont, Math.floor(availableHeight / (lineCount * 1.3))));
         }
-        function fitContactListFont() {
+        function clampListFontScale(scale) {
+            if (!isFinite(scale)) return 1;
+            scale = Math.min(LIST_FONT_SCALE_MAX, Math.max(LIST_FONT_SCALE_MIN, scale));
+            return Math.abs(scale - 1) < 0.05 ? 1 : Math.round(scale * 100) / 100;
+        }
+        function fitContactListFont(scaleOverride) {
             const container = document.getElementById('contact-list-items');
             const lines = container.querySelectorAll('.contact-list-line');
-            const step = appSettings.listFontStep || 0;
-            const down = document.getElementById('list-size-down'), up = document.getElementById('list-size-up'), fit = document.getElementById('list-size-fit');
-            if (down) down.disabled = step <= LIST_FONT_STEP_MIN;
-            if (up) up.disabled = step >= LIST_FONT_STEP_MAX;
-            if (fit) fit.classList.toggle('on', step === 0);
             if (lines.length === 0) return;
+            const scale = typeof scaleOverride === 'number' ? scaleOverride : (appSettings.listFontScale || 1);
             const cs = getComputedStyle(container);
             const availableHeight = container.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-            const fontSize = Math.max(10, Math.floor(contactListFitSize(lines.length, availableHeight) * (1 + step * 0.1)));
+            const fontSize = Math.max(10, Math.floor(contactListFitSize(lines.length, availableHeight) * scale));
             lines.forEach(line => {
                 line.style.fontSize = fontSize + 'px';
                 line.style.lineHeight = Math.floor(fontSize * 1.3) + 'px';
             });
         }
-        function stepContactListFont(dir) {
-            const now = appSettings.listFontStep || 0;
-            const next = dir === 0 ? 0 : Math.min(LIST_FONT_STEP_MAX, Math.max(LIST_FONT_STEP_MIN, now + dir));
-            if (next !== now) writeSetting('listFontStep', next);
+        function saveContactListScale(scale) {
+            scale = clampListFontScale(scale);
+            if (scale !== (appSettings.listFontScale || 1)) writeSetting('listFontScale', scale);
             fitContactListFont();
         }
+        (function setupContactListPinch() {
+            const container = document.getElementById('contact-list-items');
+            if (!container) return;
+            let pinch = null;      // { startDist, startScale, scale } while two fingers are down
+            let lastTap = 0;
+            const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+            container.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    const scale = appSettings.listFontScale || 1;
+                    pinch = { startDist: Math.max(1, dist(e.touches)), startScale: scale, scale: scale };
+                    lastTap = 0;
+                } else if (e.touches.length > 2) {
+                    pinch = null;
+                }
+            }, { passive: false });
+            container.addEventListener('touchmove', function(e) {
+                if (!pinch || e.touches.length < 2) return;
+                e.preventDefault();   // two fingers: resize the text, don't scroll or zoom the page
+                const next = Math.min(LIST_FONT_SCALE_MAX, Math.max(LIST_FONT_SCALE_MIN, pinch.startScale * dist(e.touches) / pinch.startDist));
+                if (Math.abs(next - pinch.scale) < 0.005) return;
+                // Keep the names between the fingers in place while the text grows or shrinks.
+                const rect = container.getBoundingClientRect();
+                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+                const before = container.scrollHeight;
+                pinch.scale = next;
+                fitContactListFont(next);
+                const ratio = container.scrollHeight / before;
+                container.scrollTop = (container.scrollTop + midY) * ratio - midY;
+            }, { passive: false });
+            function endPinch(e) {
+                if (pinch && e.touches.length < 2) {
+                    const scale = pinch.scale;
+                    pinch = null;
+                    saveContactListScale(scale);
+                }
+            }
+            container.addEventListener('touchend', function(e) {
+                if (pinch) { endPinch(e); return; }
+                // Double tap with one finger: back to Fit.
+                if (e.touches.length === 0 && e.changedTouches.length === 1) {
+                    const now = Date.now();
+                    if (now - lastTap < 320) { e.preventDefault(); lastTap = 0; saveContactListScale(1); }
+                    else lastTap = now;
+                }
+            });
+            container.addEventListener('touchcancel', endPinch);
+            container.addEventListener('touchmove', function(e) { if (e.touches.length === 1) lastTap = 0; }, { passive: true });
+        })();
 
         window.addEventListener('resize', function() {
             const modal = document.getElementById('contact-list-modal');
@@ -6688,6 +6724,7 @@
         // Dragging the handle under the stop panel scales everything in it (fields, text, buttons) together.
         // The size is saved in the shared settings, so it stays the same next time.
         const FORM_SCALE_MIN = 0.55, FORM_SCALE_MAX = 1.3;
+        const LIST_FONT_SCALE_MIN = 0.4, LIST_FONT_SCALE_MAX = 2.2;   // loading list text size, times the "fits on one page" size
         let formScaleDragging = false;
         function applyFormScale(scale) {
             const panel = document.getElementById('stop-panel');
@@ -6773,8 +6810,11 @@
                 returnToShop: raw.returnToShop !== false,     // off = the route ends at the last stop
                 searchKm: isFinite(km) && km >= 1 && km <= 500 ? Math.round(km) : 50,
                 listMaxFont: isFinite(font) && font >= 20 && font <= 200 ? Math.round(font) : 72,
-                // Loading list text size: 0 = biggest that fits on one page, each step 10% bigger/smaller (A- / A+ on the list)
-                listFontStep: Number.isInteger(Number(raw.listFontStep)) && Number(raw.listFontStep) >= -6 && Number(raw.listFontStep) <= 12 ? Number(raw.listFontStep) : 0,
+                // Loading list text size, picked by pinching the list: 1 = biggest that fits on one page, 0.4-2.2 times that.
+                // Older phones saved A- / A+ steps (listFontStep, 10% each); those carry over until the first pinch.
+                listFontScale: isFinite(Number(raw.listFontScale)) && raw.listFontScale !== null && raw.listFontScale !== '' && Number(raw.listFontScale) >= LIST_FONT_SCALE_MIN && Number(raw.listFontScale) <= LIST_FONT_SCALE_MAX
+                    ? Number(raw.listFontScale)
+                    : (Number.isInteger(Number(raw.listFontStep)) && Number(raw.listFontStep) >= -6 && Number(raw.listFontStep) <= 12 ? 1 + Number(raw.listFontStep) * 0.1 : 1),
                 theme: raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : '',
                 emailTo: typeof raw.emailTo === 'string' ? raw.emailTo : DEFAULT_EMAIL_TO,
                 emailSubject: typeof raw.emailSubject === 'string' && raw.emailSubject.trim() ? raw.emailSubject : DEFAULT_EMAIL_SUBJECT,
