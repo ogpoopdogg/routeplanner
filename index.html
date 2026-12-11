@@ -414,6 +414,8 @@
         /* Full names and addresses (they wrap instead of being cut off), about 15% smaller than before */
         .job-name { font-weight: 700; font-size: 12.75px; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; color: var(--text); }
         .job-address { margin-top: 1px; font-size: 10.75px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+        .job-unit { display: inline-block; padding: 0 4px; border-radius: 4px; background: rgba(255, 209, 0, .22); color: var(--text, inherit); font-weight: 700; }
+        .customer-label-soft { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .75; }
         .star-icon { width: 24px; height: 24px; cursor: pointer; fill: none; stroke: var(--accent); stroke-width: 2; z-index: 2; }
         .star-icon.active { fill: var(--accent); }
         @keyframes mic-pulse-glow {
@@ -1445,6 +1447,8 @@
             </div>
             <label class="customer-label" for="customer-city">City</label>
             <input type="text" id="customer-city" autocomplete="off" oninput="renderCustomerSpot()">
+            <label class="customer-label" for="customer-unit">Unit / note <span class="customer-label-soft">(not part of the Google address)</span></label>
+            <input type="text" id="customer-unit" autocomplete="off" maxlength="60" placeholder="e.g. Unit 4, back door">
             <button type="button" id="customer-here" class="customer-here" onclick="customerEditorUseHere()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use where I am now
             </button>
@@ -1699,6 +1703,12 @@
         // address_lookup keys are stored with . # $ [ ] / stripped - read them the same way
         function lookupKey(name) { return (name || '').replace(/[.#$\[\]\/]/g, "").trim(); }
         function getContactEntry(name) { return addressData[lookupKey(name)] || addressData[name] || null; }
+        // The customer's Unit / note (set in Dispatch or the customer editor), shown only when the stop is at the saved address
+        function stopUnit(job, entry) {
+            if (!entry || !entry.unit || !job) return '';
+            const norm = v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            return norm(entry.address) === norm(job.pickup_location) ? String(entry.unit).replace(/\s+/g, ' ').trim() : '';
+        }
 
         // Theme handling (copied from command.html)
         if (localStorage.getItem('ec_theme') === 'light') document.body.classList.add('light-mode');
@@ -2813,7 +2823,7 @@
                         <button type="button" class="job-type-toggle type-${type}" onclick="event.stopPropagation(); cycleStopType(${jsArg(id)})" aria-label="${typeLabel}. Tap to switch" title="${typeLabel} (tap to switch)">${type === 'both' ? '<span>P</span><span>D</span>' : (type === 'pickup' ? 'P' : 'D')}</button>
                         <div class="job-info">
                             <div class="job-name">${escapeHtml(job.name || 'No name')}</div>
-                            <div class="job-address">${escapeHtml(job.pickup_location || '')}, ${escapeHtml(job.city || '')}</div>
+                            <div class="job-address">${escapeHtml(job.pickup_location || '')}, ${escapeHtml(job.city || '')}${stopUnit(job, contactEntry) ? ` <span class="job-unit">${escapeHtml(stopUnit(job, contactEntry))}</span>` : ''}</div>
                             <div class="job-eta" data-eta-id="${escapeHtml(id)}" hidden></div>
                         </div>
                     </div>
@@ -8163,6 +8173,8 @@
             document.getElementById('customer-name').value = customerEdit.oldName;
             document.getElementById('customer-address').value = address;
             document.getElementById('customer-city').value = city;
+            // Unit / note (address_lookup/<name>/unit): unit numbers or notes the Google address leaves out. Same field as Dispatch.
+            document.getElementById('customer-unit').value = data ? String(data.unit || '') : '';
             // Early minutes: blank means the usual 15.
             const early = data ? graceFromEntry(data) : HOURS_GRACE_MINUTES;
             customerEdit.originalEarly = early;
@@ -8310,6 +8322,7 @@
                 name: name || '',
                 address: (data && data.address) || '',
                 city: (data && data.city) || '',
+                unit: (data && data.unit) || '',
                 exact_spot: spot ? `${spot.lat.toFixed(6)}, ${spot.lng.toFixed(6)}` : 'none'
             };
         }
@@ -8392,7 +8405,8 @@
             if (!isFinite(earlyNum) || earlyNum < 0 || earlyNum > GRACE_MAX_MINUTES) { showToast(`Early minutes must be from 0 to ${GRACE_MAX_MINUTES}.`, true); return; }
             const early = Math.round(earlyNum);
             const spot = customerEditSpot();
-            const fields = { address: address, city: city, last_edit_by: currentUser, lat: spot ? spot.lat : null, lng: spot ? spot.lng : null,
+            const unit = document.getElementById('customer-unit').value.replace(/\s+/g, ' ').trim().slice(0, 60);
+            const fields = { address: address, city: city, unit: unit || null, last_edit_by: currentUser, lat: spot ? spot.lat : null, lng: spot ? spot.lng : null,
                 early_ok_min: early === HOURS_GRACE_MINUTES ? null : early };
             let write;
             if (!ed.key || newKey === ed.key) {
@@ -8408,11 +8422,12 @@
             // What changed, for the change log.
             const oldData = ed.key ? addressData[ed.key] : { address: ed.original.address, city: ed.original.city };
             const before = customerSnapshot(ed.oldName, oldData);
-            const after = customerSnapshot(newKey, { address: address, city: city, lat: spot ? spot.lat : undefined, lng: spot ? spot.lng : undefined });
+            const after = customerSnapshot(newKey, { address: address, city: city, unit: unit, lat: spot ? spot.lat : undefined, lng: spot ? spot.lng : undefined });
             const changes = [];
             if (!ed.key) changes.push('Saved to address lookup (from a stop)');
             else if (after.name !== before.name) changes.push('Renamed');
             if (after.address !== before.address || after.city !== before.city) changes.push('Address changed');
+            if (after.unit !== before.unit) changes.push('Unit / note changed');
             if (after.exact_spot !== before.exact_spot) changes.push(spot ? 'Exact spot set' : 'Exact spot removed');
             const earlyChanged = early !== (ed.originalEarly === undefined ? HOURS_GRACE_MINUTES : ed.originalEarly);
             if (earlyChanged) changes.push(`Can arrive early changed to ${early} min`);
