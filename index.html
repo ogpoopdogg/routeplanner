@@ -652,6 +652,14 @@
         #undo-assignment-btn:hover, #finish-early-btn:hover, #reset-driver-view-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
         #undo-assignment-btn:active, #finish-early-btn:active, #reset-driver-view-btn:active { transform: scale(.95); }
         #calculating-route-indicator { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3005; display: none; padding: 7px 14px 7px 32px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .02em; color: #fbbf24; background: rgba(10,14,22,0.78); border: 1px solid rgba(251,191,36,0.35); }
+        /* "Which stop is first?" on the map: tap a pin (auto-optimize) */
+        #first-stop-banner { display: none; position: fixed; top: calc(env(safe-area-inset-top, 0px) + 62px); left: 12px; right: 12px; z-index: 3006; padding: 12px 14px; border-radius: 14px; font-size: 17px; line-height: 1.35; font-weight: 700; color: #fff; background: rgba(10,14,22,0.88); border: 2px solid var(--accent); box-shadow: 0 16px 40px -14px rgba(0,0,0,0.8); pointer-events: none; }
+        #first-stop-banner small { display: block; font-size: 13px; font-weight: 600; color: #b8c0d0; margin-top: 2px; }
+        #first-stop-cancel { display: none; position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 3006; min-width: 140px; height: 46px; padding: 0 26px; border-radius: 999px; cursor: pointer; font-weight: 800; font-size: 15px; color: #fff; background: rgba(10,14,22,0.88); border: 1px solid rgba(255,255,255,0.25); }
+        #map-modal.picking-first #first-stop-banner { display: block; }
+        #map-modal.picking-first #first-stop-cancel { display: block; }
+        #map-modal.picking-first .map-modal-btn, #map-modal.picking-first #map-stop-counter, #map-modal.picking-first #undo-assignment-btn,
+        #map-modal.picking-first #finish-early-btn, #map-modal.picking-first #reset-driver-view-btn { display: none !important; }
         #calculating-route-indicator::before { content: ""; position: absolute; left: 11px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; border: 2px solid rgba(251,191,36,0.3); border-top-color: #fbbf24; animation: spin .8s linear infinite; }
 
         /* Google Maps marker labels (colour-coded status — unchanged meanings) */
@@ -1314,6 +1322,8 @@
             Undo
         </button>
         <button id="finish-early-btn" onclick="finishRouteEarly()">Finish Early</button>
+        <div id="first-stop-banner">👆 Tap the stop to go to <b>first</b>.<small id="first-stop-sub">The rest are put in order from there.</small></div>
+        <button id="first-stop-cancel" onclick="finishFirstStopPick(null)">Cancel</button>
         <div id="map"></div>
     </div>
 
@@ -4587,9 +4597,70 @@
             const allNumbered = routeState.isFinalized && pendingIds.every(id => routeState.assignedIndices[id]);
             return pendingIds.length >= 2 && (tapped.length === 0 || allNumbered);
         }
-        // The "Which stop is first?" pick list. Returns the stop's id, or null if cancelled.
+        // "Which stop is first?" Opens the map (if it isn't open) zoomed to fit every stop and the shop,
+        // and waits for one pin tap. Tapping a pin among bunched-up pins zooms in first. Returns the
+        // stop's id, or null if Cancel or the map's ✕ was tapped. Without the map it falls back to a list.
+        let firstStopPick = null; // { resolve, markers, circles, hidden, hiddenCircles }
         async function askFirstStop() {
             const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            if (!map || !(window.google && google.maps && google.maps.geometry)) return askFirstStopList(pendingIds);
+            if (firstStopPick) finishFirstStopPick(null);
+            try { await ensureAllJobsGeocoded(); } catch (e) {}
+            const modal = document.getElementById('map-modal');
+            if (modal.style.display !== 'block') openMap(true);
+            // openMap redraws its markers after 100 ms: hide them after that
+            await new Promise(r => setTimeout(r, 160));
+            const located = pendingIds.filter(id => jobs[id] && jobs[id].lat && jobs[id].lng);
+            if (located.length === 0) return askFirstStopList(pendingIds);
+            if (located.length < pendingIds.length) showToast(`${pendingIds.length - located.length} stop(s) couldn't be found on the map.`, true);
+            return new Promise(resolve => {
+                const pick = { resolve, markers: [], hidden: [], hiddenCircles: [] };
+                firstStopPick = pick;
+                Object.values(mapMarkers).forEach(m => { if (m.getMap()) { pick.hidden.push(m); m.setMap(null); } });
+                Object.values(pulsingMarkers).forEach(p => { if (p && p.circle && p.circle.getMap()) { pick.hiddenCircles.push(p.circle); p.circle.setMap(null); } });
+                const bounds = new google.maps.LatLngBounds();
+                bounds.extend(shopPoint());
+                located.forEach(id => {
+                    const job = jobs[id];
+                    const pos = { lat: job.lat, lng: job.lng };
+                    bounds.extend(pos);
+                    const marker = new google.maps.Marker({
+                        position: pos, map: map, zIndex: 1000,
+                        label: { text: job.name || job.address || 'No name', color: '#F59E0B', fontWeight: 'bold', fontSize: '17px', className: 'driver-map-label-pending' },
+                        // name sits just above the pin so the pin itself stays visible
+                        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 12, fillColor: '#F59E0B', fillOpacity: 1, strokeColor: 'white', strokeWeight: 2.5, labelOrigin: new google.maps.Point(0, -2.1) }
+                    });
+                    marker.addListener('click', () => {
+                        // Other stops within 30 m: zoom in so the right pin can be tapped
+                        const tap = new google.maps.LatLng(pos.lat, pos.lng);
+                        const bunched = located.some(o => o !== id && google.maps.geometry.spherical.computeDistanceBetween(tap, new google.maps.LatLng(jobs[o].lat, jobs[o].lng)) < 30);
+                        if (bunched && map.getZoom() < 20) { map.panTo(pos); map.setZoom(Math.min(map.getZoom() + 2, 20)); return; }
+                        finishFirstStopPick(id);
+                    });
+                    pick.markers.push(marker);
+                });
+                const allNumbered = routeState.isFinalized && pendingIds.every(id => routeState.assignedIndices[id]);
+                document.getElementById('first-stop-sub').textContent = allNumbered
+                    ? 'This route is made already: it is optimized again, the rest in order from there.'
+                    : 'The rest are put in order from there.';
+                modal.classList.add('picking-first');
+                // Leave room for the message at the top and Cancel at the bottom
+                map.fitBounds(bounds, { top: 140, bottom: 90, left: 40, right: 40 });
+            });
+        }
+        // Ends the map pick: removes its pins, shows the map's own pins again, answers askFirstStop.
+        function finishFirstStopPick(id) {
+            const pick = firstStopPick;
+            if (!pick) return;
+            firstStopPick = null;
+            pick.markers.forEach(m => m.setMap(null));
+            pick.hidden.forEach(m => m.setMap(map));
+            pick.hiddenCircles.forEach(c => c.setMap(map));
+            document.getElementById('map-modal').classList.remove('picking-first');
+            pick.resolve(id || null);
+        }
+        // The old pick list, only used when the map can't be shown.
+        async function askFirstStopList(pendingIds) {
             const allNumbered = routeState.isFinalized && pendingIds.every(id => routeState.assignedIndices[id]);
             const ids = pendingIds.slice().sort((a, b) => String(jobs[a].name || '').localeCompare(String(jobs[b].name || '')));
             const question = allNumbered
@@ -6282,6 +6353,7 @@
         }
 
         function closeMap() {
+            if (firstStopPick) finishFirstStopPick(null); // ✕ while picking the first stop = cancel
             document.getElementById('map-modal').style.display = 'none';
         }
 
@@ -7568,8 +7640,9 @@
             if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return false;
             return /^(?:(?:auto|otto|audio|order|auto ?matic(?:ally)?)\s*)?optimi[sz](?:e|ed|ing)?(?: the)?(?: route| stops| everything| it| list)?$/.test(norm);
         }
-        // "auto optimize" said into the mic: asks which stop is first (the same pick list as the map's
-        // AUTO-OPTIMIZE button), then opens the map and puts the rest in order from that stop.
+        // "auto optimize" said into the mic: opens the map and asks which stop is first (tap its pin, the
+        // same as the map's AUTO-OPTIMIZE button), then puts the rest in order from that stop.
+        // Cancel closes the map again and nothing changes.
         // Pins already tapped on the map count as the start, as on the map, so nothing is asked then.
         async function voiceAutoOptimize() {
             const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
@@ -7577,9 +7650,10 @@
             let first = null;
             if (autoOptimizeNeedsFirstStop()) {
                 first = await askFirstStop();
-                if (!first) return; // cancelled: nothing changes
+                if (!first) { closeMap(); return; } // cancelled: nothing changes
+            } else {
+                openMap(true);
             }
-            openMap(true);
             await autoOptimizeFromFirstStop(first);
         }
         // Mic button: listens and adds the stop the moment the name is recognised.
