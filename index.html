@@ -1907,10 +1907,13 @@
                 savedRoutesCache = snap.val() || {};
                 renderSavedPills(snap.val() || {});
                 updateDriverChip();
+                refreshListGlow();
                 takeTypesFromSavedRoutes();
                 // Once per page load, a few seconds in: drop Google coordinates older than 30 days
                 if (!geoPruneScheduled) { geoPruneScheduled = true; setTimeout(pruneOldRouteGeo, 5000); }
             });
+            // Whether List was tapped for each driver's saved route (List button glow)
+            db.ref(LIST_VIEWED_PATH).on('value', snap => { listViewedCache = snap.val() || {}; refreshListGlow(); });
             // Listen for unfinished lists
             db.ref(DRAFT_ROUTES_PATH).on('value', snap => {
                 draftRoutesCache = snap.val() || {};
@@ -4735,7 +4738,6 @@
                 routeState.assignedIndices = newAssigned;
                 routeState.isFinalized = true;
                 routeState.autoOptimized = true;
-                setListGlow(true);
                 markListChanged();
                 isOrderingMode = false;
                 stopPulsingAll();
@@ -4813,15 +4815,53 @@
             }
         }
 
-        // The List button glows and pulses each time a route is made and numbered, until it's tapped once
+        // The List button glows and pulses when a driver's SAVED, numbered route is open again
+        // (to load the van), until List is tapped once for that save. Not while a route is being
+        // built or made, and not for unfinished lists. Whether List was tapped is kept in the
+        // database: developer/route_planner/list_viewed/<driver> = { savedAt, viewedAt }, where
+        // savedAt is the timestamp of the saved route it was tapped for. Saving the route again
+        // gives it a new timestamp, so it glows again the next time it's opened.
+        var LIST_VIEWED_PATH = 'developer/route_planner/list_viewed';
+        var listViewedCache = {};
         function setListGlow(on) {
             const btn = document.getElementById('list-btn');
             if (btn) btn.classList.toggle('list-glow', !!on);
         }
+        // The saved route on screen right now, unchanged since it was opened: { driver, savedAt }, or null
+        function savedRouteOnScreen() {
+            const driver = currentDriver;
+            if (!driver || listChanged || pendingRouteSaves[driver]) return null;
+            if (!routeState.isFinalized || !routeState.order.length) return null;
+            const saved = savedRoutesCache && savedRoutesCache[driver];
+            if (!saved || !saved.stops || !saved.isFinalized || !saved.timestamp) return null;
+            const savedOrder = saved.order || Object.keys(saved.stops);
+            const ids = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            if (ids.length !== Object.keys(saved.stops).length || !ids.every(id => saved.stops[id])) return null;
+            if (routeState.order.join('|') !== savedOrder.join('|')) return null;
+            return { driver, savedAt: saved.timestamp };
+        }
+        function refreshListGlow() {
+            // try: this can run during page start-up before everything it reads is set up
+            try {
+                const onScreen = savedRouteOnScreen();
+                const viewed = onScreen && listViewedCache[onScreen.driver];
+                setListGlow(!!onScreen && !(viewed && viewed.savedAt === onScreen.savedAt));
+            } catch (e) { setListGlow(false); }
+        }
+        // List tapped: remember it for this driver's saved route, so it doesn't glow again for it
+        function markSavedListViewed() {
+            const onScreen = savedRouteOnScreen();
+            if (!onScreen) return;
+            const viewed = listViewedCache[onScreen.driver];
+            if (viewed && viewed.savedAt === onScreen.savedAt) return;
+            const entry = { savedAt: onScreen.savedAt, viewedAt: Date.now() };
+            listViewedCache[onScreen.driver] = entry;
+            db.ref(LIST_VIEWED_PATH + '/' + onScreen.driver).set({ savedAt: onScreen.savedAt, viewedAt: firebase.database.ServerValue.TIMESTAMP })
+                .catch(err => console.warn('List viewed save failed:', err));
+        }
         function finalizeRoute() {
             markListChanged();
             routeState.isFinalized = true;
-            setListGlow(true);
             isOrderingMode = false;
             stopPulsingAll();
             updateOrderingOverlays();
@@ -4870,7 +4910,7 @@
             const count = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
             const made = routeState.isFinalized && routeState.order.length > 0;
             btn.classList.toggle('is-glowing', count > 0 && !made);
-            if (!made) setListGlow(false);
+            refreshListGlow();
         }
         function updateCreateRouteButton() {
             updateMakeRouteButton();
@@ -5252,8 +5292,8 @@
         let loadedDraftKey = null; // the unfinished list now on screen, so saving it again doesn't ask
         // Anything changed since this list was loaded or saved. Opening another route asks to save first.
         let listChanged = false;
-        function markListChanged() { listChanged = true; persistDriverList(); }
-        function listIsClean() { listChanged = false; localTypeEdits = {}; persistDriverList(); }
+        function markListChanged() { listChanged = true; persistDriverList(); refreshListGlow(); }
+        function listIsClean() { listChanged = false; localTypeEdits = {}; persistDriverList(); refreshListGlow(); }
         async function saveUnfinishedList(onWriting) {
             const ids = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
             if (ids.length === 0) {
@@ -6065,6 +6105,7 @@
         }
 
         function openContactListModal() {
+            markSavedListViewed();
             setListGlow(false);
             const names = getCurrentStopNames();
             const listDriver = getContactListDriver();
@@ -7152,6 +7193,7 @@
             currentDriver = key || '';
             try { if (currentDriver) localStorage.setItem(CURRENT_DRIVER_KEY, currentDriver); else localStorage.removeItem(CURRENT_DRIVER_KEY); } catch (e) {}
             updateDriverChip();
+            refreshListGlow();
         }
         // The driver buttons above the stop form. Today's status on each: route sent today (with its
         // stop count), not sent yet, unfinished list, or nothing yet today. The picked driver is yellow.
