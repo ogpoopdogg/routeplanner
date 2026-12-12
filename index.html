@@ -508,11 +508,11 @@
             #mic-btn-bottom.is-listening, body.light-mode #mic-btn-bottom.is-listening { animation: none; }
             #mic-btn-bottom.is-listening::before, #mic-btn-bottom.is-listening::after { animation: none; opacity: 0.5; }
         }
-        /* Save / Delete / Clear: smaller floating buttons above the mic (80% of the others), icon only */
+        /* Save / Delete / Clear: smaller floating buttons (80% of the others), icon only. Clear sits above the mic; Save and Delete are alone in the bottom-right corner */
         .fab.fab-sm { width: 45px; height: 45px; right: 21.5px; border-radius: 14px; }
         .fab.fab-sm svg { width: 20px; height: 20px; }
-        #save-btn-float { bottom: 379.5px; color: #60a5fa; border-color: rgba(59,130,246,0.55); animation-delay: .35s; }
-        #delete-btn-float { bottom: 324.5px; color: #fb923c; border-color: rgba(249,115,22,0.55); animation-delay: .4s; }
+        #save-btn-float { bottom: 71px; color: #60a5fa; border-color: rgba(59,130,246,0.55); animation-delay: .35s; }
+        #delete-btn-float { bottom: 16px; color: #fb923c; border-color: rgba(249,115,22,0.55); animation-delay: .4s; }
         #clear-btn-float { bottom: 269.5px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
         #map-fab { bottom: 434.5px; overflow: hidden; animation-delay: .5s; background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #1e3a5f, #0f2a20); }
         #map-fab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
@@ -920,15 +920,19 @@
         #undo-add.is-visible .undo-bar { animation: undo-run var(--undo-ms, 2500ms) linear both; }
         @keyframes undo-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
-        /* ---------- TOP BAR: Settings, Delete, Save | picked driver | Teach the mic ---------- */
-        /* Top bar: Settings, Delete, Save on the left; driver button, then pink Teach the mic in the far right corner (thumb reach) */
+        /* ---------- TOP BAR: Settings | Teach the mic ---------- */
+        /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
+        /* Pick driver: floating button on top of the right-hand stack, above Map (outside the header: its backdrop-filter breaks position:fixed) */
         .driver-pick {
-            flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px;
-            padding: 5px 11px; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; text-align: right; line-height: 1.15;
+            position: fixed; right: 16px; bottom: 500.5px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+            padding: 0; border-radius: 18px; cursor: pointer; font-family: inherit;
             color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; transition: transform .15s var(--spring);
         }
         .driver-pick:active { transform: scale(.96); }
+        .driver-pick-icon { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.45)); }
+        /* updateDriverPick() still writes the name and status here; hidden, the ring shows the status */
+        .driver-pick .driver-pick-name, .driver-pick .driver-pick-meta { display: none; }
         .driver-pick-name { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 16px; font-weight: 900; letter-spacing: .04em; }
         #driver-pick-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
         .driver-pick-chev { flex: none; font-size: 13px; }
@@ -940,12 +944,7 @@
         .driver-pick.status-changed .driver-pick-meta::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
         .driver-pick.status-unsent { box-shadow: 0 0 0 2px #dc2626, 0 6px 16px -8px rgba(245,197,24,0.8); }
         .driver-pick.status-unsent .driver-pick-meta { color: #991b1b; opacity: 1; }
-        @media (max-width: 380px) {
-            .driver-pick { padding: 5px 9px; }
-            .driver-pick-name { letter-spacing: .02em; }
-        }
-        .driver-pick.is-empty { color: var(--accent); background: transparent; border: 1.5px dashed var(--accent); box-shadow: none; }
-        /* Save and Delete are icon-only (no words) so the driver button gets the room */
+        /* Top bar buttons are icon-only (no words) */
         .hdr-btn {
             display: inline-flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 12px; cursor: pointer;
             font-family: inherit; font-size: 14.5px; font-weight: 800; background: var(--input-bg); box-shadow: var(--shadow-soft), var(--hairline);
@@ -1231,14 +1230,7 @@
         <button id="settings-btn" class="map-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
-        <button id="delete-btn-hdr" class="hdr-btn hdr-delete" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
-        <button id="save-btn-hdr" class="hdr-btn hdr-save" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
     </div>
-    <!-- Whose route this is: tap to pick another driver (their status shows under the name) -->
-    <button type="button" id="driver-pick" class="driver-pick status-none" onclick="openDriverSheet()" aria-haspopup="dialog" title="Pick the driver">
-        <span class="driver-pick-name"><span id="driver-pick-label">PICK DRIVER</span> <span class="driver-pick-chev" aria-hidden="true">▾</span></span>
-        <span id="driver-pick-meta" class="driver-pick-meta"></span>
-    </button>
     <button id="teach-btn-hdr" class="hdr-btn hdr-teach" onclick="openVoiceLearner()" aria-label="Teach the mic" title="Teach the mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg></button>
 </header>
 
@@ -1631,8 +1623,7 @@
     <!-- Mic Button (above Share Button): starts listening for customer names straight away -->
     <button id="mic-btn-bottom" class="fab" onclick="quickVoiceAdd()" aria-label="Say a customer name to add it. Hold to paste or say a list." title="Tap: say a name. Hold: paste or say a list."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button>
 
-    <!-- Save, Delete and Clear (above the mic), smaller and icon only -->
-    <!-- Share and the loading list (Save and Delete are in the top bar) -->
+    <!-- Clear (above the mic), Share and the loading list, smaller and icon only (Save and Delete float in the bottom-right corner) -->
     <button id="share-btn" class="fab fab-sm" onclick="shareRoute()" aria-label="Share" title="Share route">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
         </button>
@@ -1641,6 +1632,15 @@
         </button>
     <button id="map-fab" class="fab" onclick="makeRouteFromMain()" aria-label="Map. Tap to make the route" title="Map: tap to make the route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
     <button id="clear-btn-float" class="fab fab-sm" onclick="clearAllJobs()" aria-label="Clear the list" title="Clear the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <!-- Whose route this is: tap to pick another driver. On top of the stack, above Map; the ring shows their save status -->
+    <button type="button" id="driver-pick" class="driver-pick status-none" onclick="openDriverSheet()" aria-haspopup="dialog" title="Pick the driver">
+        <svg class="driver-pick-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+        <span class="driver-pick-name"><span id="driver-pick-label">PICK DRIVER</span> <span class="driver-pick-chev" aria-hidden="true">▾</span></span>
+        <span id="driver-pick-meta" class="driver-pick-meta"></span>
+    </button>
+    <!-- Save and Delete: alone in the bottom-right corner -->
+    <button id="save-btn-float" class="fab fab-sm" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
+    <button id="delete-btn-float" class="fab fab-sm" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
 
     <!-- List Button (below Share Button) -->
 
