@@ -927,7 +927,7 @@
             position: fixed; right: 16px; bottom: 500.5px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
             padding: 0; border-radius: 18px; cursor: pointer; font-family: inherit;
             color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
-            box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; transition: transform .15s var(--spring);
+            box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s var(--spring);
         }
         .driver-pick:active { transform: scale(.96); }
         /* A driver is picked: the button looks pressed in (darker, pushed down), status ring kept */
@@ -7341,8 +7341,29 @@
             document.getElementById('driver-pick-meta').textContent = key ? meta : '';
             const hdrName = document.getElementById('hdr-driver-name');
             if (hdrName) hdrName.textContent = key ? driverLabel(key).toUpperCase() : '';
-            btn.title = key ? `${driverLabel(key)}: ${meta}. Tap to pick another driver.` : 'Pick the driver';
+            btn.title = key ? `${driverLabel(key)}: ${meta}. Tap to pick another driver. Hold for no driver.` : 'Pick the driver';
         }
+        // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
+        // this phone, so tapping them again brings it back. Nothing is sent or deleted.
+        function clearPickedDriver() {
+            if (switchingDriver || !currentDriver) return;
+            persistDriverList();
+            setCurrentDriver('');
+            showListOnScreen(null);
+            if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+            showToast('No driver picked.');
+        }
+        (function () {
+            const btn = document.getElementById('driver-pick');
+            if (!btn) return;
+            let holdTimer = null, held = false;
+            const cancel = () => { clearTimeout(holdTimer); holdTimer = null; };
+            btn.addEventListener('pointerdown', () => { held = false; cancel(); holdTimer = setTimeout(() => { holdTimer = null; held = true; clearPickedDriver(); }, 600); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancel));
+            // The hold isn't also a tap (the driver list doesn't open)
+            btn.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+        })();
         let driverSheetDownOnBackdrop = false;
         function openDriverSheet() {
             updateDriverChip();
