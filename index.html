@@ -1935,8 +1935,6 @@
                 // Once per page load, a few seconds in: drop Google coordinates older than 30 days
                 if (!geoPruneScheduled) { geoPruneScheduled = true; setTimeout(pruneOldRouteGeo, 5000); }
             });
-            // Whether List was tapped for each driver's saved route (List button glow)
-            db.ref(LIST_VIEWED_PATH).on('value', snap => { listViewedCache = snap.val() || {}; refreshListGlow(); });
             // Listen for unfinished lists
             db.ref(DRAFT_ROUTES_PATH).on('value', snap => {
                 draftRoutesCache = snap.val() || {};
@@ -4899,49 +4897,20 @@
             }
         }
 
-        // The List button glows and pulses when a driver's SAVED, numbered route is open again
-        // (to load the van), until List is tapped once for that save. Not while a route is being
-        // built or made, and not for unfinished lists. Whether List was tapped is kept in the
-        // database: developer/route_planner/list_viewed/<driver> = { savedAt, viewedAt }, where
-        // savedAt is the timestamp of the saved route it was tapped for. Saving the route again
-        // gives it a new timestamp, so it glows again the next time it's opened.
-        var LIST_VIEWED_PATH = 'developer/route_planner/list_viewed';
-        var listViewedCache = {};
+        // The List button glows and pulses the whole time the route on screen is made and every
+        // stop is numbered (Justin, 2026-12-14). Tapping List doesn't stop it; unmaking the route,
+        // or a stop without a number, does.
         function setListGlow(on) {
             const btn = document.getElementById('list-btn');
             if (btn) btn.classList.toggle('list-glow', !!on);
         }
-        // The saved route on screen right now, unchanged since it was opened: { driver, savedAt }, or null
-        function savedRouteOnScreen() {
-            const driver = currentDriver;
-            if (!driver || listChanged || pendingRouteSaves[driver]) return null;
-            if (!routeState.isFinalized || !routeState.order.length) return null;
-            const saved = savedRoutesCache && savedRoutesCache[driver];
-            if (!saved || !saved.stops || !saved.isFinalized || !saved.timestamp) return null;
-            const savedOrder = saved.order || Object.keys(saved.stops);
-            const ids = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
-            if (ids.length !== Object.keys(saved.stops).length || !ids.every(id => saved.stops[id])) return null;
-            if (routeState.order.join('|') !== savedOrder.join('|')) return null;
-            return { driver, savedAt: saved.timestamp };
-        }
         function refreshListGlow() {
             // try: this can run during page start-up before everything it reads is set up
             try {
-                const onScreen = savedRouteOnScreen();
-                const viewed = onScreen && listViewedCache[onScreen.driver];
-                setListGlow(!!onScreen && !(viewed && viewed.savedAt === onScreen.savedAt));
+                const ids = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+                const made = routeState.isFinalized && routeState.order.length > 0;
+                setListGlow(made && ids.length > 0 && ids.every(id => routeState.order.includes(id)));
             } catch (e) { setListGlow(false); }
-        }
-        // List tapped: remember it for this driver's saved route, so it doesn't glow again for it
-        function markSavedListViewed() {
-            const onScreen = savedRouteOnScreen();
-            if (!onScreen) return;
-            const viewed = listViewedCache[onScreen.driver];
-            if (viewed && viewed.savedAt === onScreen.savedAt) return;
-            const entry = { savedAt: onScreen.savedAt, viewedAt: Date.now() };
-            listViewedCache[onScreen.driver] = entry;
-            db.ref(LIST_VIEWED_PATH + '/' + onScreen.driver).set({ savedAt: onScreen.savedAt, viewedAt: firebase.database.ServerValue.TIMESTAMP })
-                .catch(err => console.warn('List viewed save failed:', err));
         }
         function finalizeRoute() {
             markListChanged();
@@ -6189,8 +6158,6 @@
         }
 
         function openContactListModal() {
-            markSavedListViewed();
-            setListGlow(false);
             const names = getCurrentStopNames();
             const listDriver = getContactListDriver();
             if (listDriver) db.ref('developer/route_planner/contact_lists/' + listDriver).set({ names: names, count: names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: listDriver }).catch(err => console.warn('Contact list save failed:', err));
