@@ -476,7 +476,7 @@
         .fab:hover svg { transform: scale(1.1); }
         .fab:active { transform: scale(.92); transition-duration: .08s; }
         /* Mic above Share: say customer names to add them to the route */
-        #mic-btn-bottom { bottom: 201.5px; color: #60a5fa; border: 2px solid #3b82f6; box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 0 3px rgba(59,130,246,0.18), 0 0 18px -4px rgba(59,130,246,0.6); animation-delay: .3s; }
+        #mic-btn-bottom { bottom: 148px; color: #60a5fa; border: 2px solid #3b82f6; box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 0 3px rgba(59,130,246,0.18), 0 0 18px -4px rgba(59,130,246,0.6); animation-delay: .3s; }
         #mic-btn-bottom svg { stroke: #60a5fa !important; }
         #mic-btn-bottom:hover { border-color: #60a5fa; box-shadow: 0 22px 40px -14px rgba(0,0,0,0.8), 0 0 0 4px rgba(59,130,246,0.25), 0 0 22px -4px rgba(59,130,246,0.7); }
         body.light-mode #mic-btn-bottom { color: #2563eb; border-color: #2563eb; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 0 3px rgba(37,99,235,0.15); }
@@ -508,21 +508,21 @@
             #mic-btn-bottom.is-listening, body.light-mode #mic-btn-bottom.is-listening { animation: none; }
             #mic-btn-bottom.is-listening::before, #mic-btn-bottom.is-listening::after { animation: none; opacity: 0.5; }
         }
-        /* Save / Delete / Clear: smaller floating buttons (80% of the others), icon only. Clear sits above the mic; Save and Delete are alone in the bottom-right corner */
-        .fab.fab-sm { width: 45px; height: 45px; right: 21.5px; border-radius: 14px; }
-        .fab.fab-sm svg { width: 20px; height: 20px; }
-        #save-btn-float { bottom: 71px; color: #60a5fa; border-color: rgba(59,130,246,0.55); animation-delay: .35s; }
-        #delete-btn-float { bottom: 16px; color: #fb923c; border-color: rgba(249,115,22,0.55); animation-delay: .4s; }
-        #clear-btn-float { bottom: 269.5px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
-        #map-fab { bottom: 434.5px; overflow: hidden; animation-delay: .5s; background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #1e3a5f, #0f2a20); }
+        /* Save / Delete / Clear / List / Share: same 56px size as the others, icon only, 10px apart. Save (solid blue) is in the bottom-right corner, Delete (solid orange) above it */
+        .fab.fab-sm { width: 56px; height: 56px; right: 16px; border-radius: 18px; }
+        .fab.fab-sm svg { width: 24px; height: 24px; }
+        #save-btn-float { bottom: 16px; color: #fff; background: #2563eb; border-color: #1d4ed8; animation-delay: .35s; }
+        #delete-btn-float { bottom: 82px; color: #fff; background: #ea580c; border-color: #c2410c; animation-delay: .4s; }
+        #clear-btn-float { bottom: 214px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
+        #map-fab { bottom: 346px; overflow: hidden; animation-delay: .5s; background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #1e3a5f, #0f2a20); }
         #map-fab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
         #map-fab svg { position: relative; z-index: 1; color: #fff; stroke: #fff !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.7)); }
         body.light-mode #map-fab { background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #cfe3ff, #d7f0de); }
         /* Stops waiting for a route: glows like the mic until the route is made */
         #map-fab.is-glowing { border: 2px solid #3b82f6; box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 0 3px rgba(59,130,246,0.18), 0 0 18px -4px rgba(59,130,246,0.6); }
         body.light-mode #map-fab.is-glowing { border-color: #2563eb; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 0 3px rgba(37,99,235,0.15); }
-        body.light-mode #save-btn-float { color: #1d4ed8; }
-        body.light-mode #delete-btn-float { color: #c2410c; }
+        body.light-mode #save-btn-float { color: #fff; background: #2563eb; border-color: #1d4ed8; }
+        body.light-mode #delete-btn-float { color: #fff; background: #ea580c; border-color: #c2410c; }
         body.light-mode #clear-btn-float { color: #b91c1c; }
         #install-btn {
             display: none; position: fixed; right: 16px; bottom: 15px; z-index: 1002; min-height: 46px; padding: 12px 18px; border-radius: 14px; cursor: pointer;
@@ -924,24 +924,24 @@
         /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
         /* Pick driver: floating button on top of the right-hand stack, above Map (outside the header: its backdrop-filter breaks position:fixed) */
         .driver-pick {
-            position: fixed; right: 16px; bottom: 500.5px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+            position: fixed; right: 16px; bottom: 412px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
             padding: 0; border-radius: 18px; cursor: pointer; font-family: inherit;
-            color: var(--accent-ink); background: linear-gradient(180deg, #ffe066, #f5c518 60%, #e2ac00); border: 1px solid rgba(160,110,0,0.7);
+            color: var(--accent-ink); background: linear-gradient(180deg, #fff27a, #ffe03a 60%, #ffcf1a); border: 1px solid rgba(170,125,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s var(--spring);
         }
         .driver-pick:active { transform: scale(.96); }
         /* A driver is picked: the button looks pressed in (darker, pushed down), status ring kept */
-        .driver-pick:not(.is-empty) { background: linear-gradient(180deg, #c99a00, #e2ac00 45%, #f5c518); transform: translateY(2px); box-shadow: inset 0 4px 9px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.3); }
+        .driver-pick:not(.is-empty) { background: linear-gradient(180deg, #e8c000, #f7d21a 45%, #ffe34d); transform: translateY(2px); box-shadow: inset 0 4px 9px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.3); }
         .driver-pick:not(.is-empty):active { transform: translateY(2px) scale(.96); }
         .driver-pick.status-sent:not(.is-empty) { box-shadow: inset 0 4px 9px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.3), 0 0 0 2px #22c55e; }
         .driver-pick.status-changed:not(.is-empty) { box-shadow: inset 0 4px 9px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.3), 0 0 0 2px #f59e0b; }
         .driver-pick.status-unsent:not(.is-empty) { box-shadow: inset 0 4px 9px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.3), 0 0 0 2px #dc2626; }
         /* Picked driver's name, centred in the top bar between Settings and Teach the mic */
-        .hdr-driver { position: absolute; left: 74px; right: 74px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        .hdr-driver { position: absolute; left: 74px; right: 122px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
         .hdr-driver span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 900; letter-spacing: .06em; color: var(--accent); animation: hdr-driver-pulse 2.8s ease-in-out infinite; }
         @keyframes hdr-driver-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: .7; } }
         body.light-mode .hdr-driver span { color: #111827; }
-        @media (max-width: 340px) { .hdr-driver { left: 62px; right: 62px; } .hdr-driver span { font-size: 21px; letter-spacing: .03em; } }
+        @media (max-width: 340px) { .hdr-driver { left: 62px; right: 100px; } .hdr-driver span { font-size: 21px; letter-spacing: .03em; } }
         .driver-pick-icon { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.45)); }
         /* updateDriverPick() still writes the name and status here; hidden, the ring shows the status */
         .driver-pick .driver-pick-name, .driver-pick .driver-pick-meta { display: none; }
@@ -971,9 +971,10 @@
         .hdr-delete { color: #fb923c; border: 1px solid rgba(249,115,22,0.6); }
         body.light-mode .hdr-save { color: #1d4ed8; }
         body.light-mode .hdr-delete { color: #c2410c; }
-        /* Share and the loading list float where Save and Delete used to be */
-        #share-btn { bottom: 379.5px; animation-delay: .35s; }
-        #list-btn { bottom: 324.5px; animation-delay: .4s; }
+        /* Share sits in the top bar, just left of Teach the mic; the loading list floats in the stack */
+        .hdr-right { display: flex; align-items: center; gap: 6px; flex: none; }
+        .hdr-share { color: var(--text); border: 1px solid var(--border-strong); }
+        #list-btn { bottom: 280px; animation-delay: .4s; }
         /* After a route is made and numbered the List button pulses and glows until it's tapped once */
         #list-btn.list-glow { color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 18px -2px rgba(245,197,24,0.85); }
         #list-btn.list-glow::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid var(--accent); pointer-events: none; animation: list-glow-ring 1.4s ease-out infinite; }
@@ -1244,7 +1245,12 @@
         </button>
     </div>
     <div class="hdr-driver" aria-live="polite"><span id="hdr-driver-name"></span></div>
+    <div class="hdr-right">
+    <button id="share-btn" class="hdr-btn hdr-share" onclick="shareRoute()" aria-label="Share" title="Share route">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </button>
     <button id="teach-btn-hdr" class="hdr-btn hdr-teach" onclick="openVoiceLearner()" aria-label="Teach the mic" title="Teach the mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg></button>
+    </div>
 </header>
 
     <!-- Input fields with autocomplete -->
@@ -1636,10 +1642,7 @@
     <!-- Mic Button (above Share Button): starts listening for customer names straight away -->
     <button id="mic-btn-bottom" class="fab" onclick="quickVoiceAdd()" aria-label="Say a customer name to add it. Hold to paste or say a list." title="Tap: say a name. Hold: paste or say a list."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button>
 
-    <!-- Clear (above the mic), Share and the loading list, smaller and icon only (Save and Delete float in the bottom-right corner) -->
-    <button id="share-btn" class="fab fab-sm" onclick="shareRoute()" aria-label="Share" title="Share route">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-        </button>
+    <!-- Clear (above the mic) and the loading list, icon only (Share is in the top bar) (Save and Delete float in the bottom-right corner) -->
     <button id="list-btn" class="fab fab-sm" onclick="openContactListModal()" aria-label="Loading list" title="Loading list">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h6"/></svg>
         </button>
@@ -7308,8 +7311,26 @@
             document.getElementById('driver-pick-meta').textContent = key ? meta : '';
             const hdrName = document.getElementById('hdr-driver-name');
             if (hdrName) hdrName.textContent = key ? driverLabel(key).toUpperCase() : '';
+            fitHdrDriverName();
             btn.title = key ? `${driverLabel(key)}: ${meta}. Tap to pick another driver. Hold for no driver.` : 'Pick the driver';
         }
+        // The driver name in the top bar always fits on one line: start at the biggest size (CSS)
+        // and shrink only as much as needed. 0.92 leaves room for the slow pulse (scales to 1.08).
+        function fitHdrDriverName() {
+            const span = document.getElementById('hdr-driver-name');
+            const box = span && span.parentElement;
+            if (!span || !box) return;
+            span.style.fontSize = '';
+            if (!span.textContent) return;
+            const avail = box.clientWidth * 0.92;
+            let size = parseFloat(getComputedStyle(span).fontSize);
+            for (let i = 0; i < 12 && span.scrollWidth > avail && size > 6; i++) {
+                size = Math.max(6, Math.floor(size * avail / span.scrollWidth * 2) / 2);
+                span.style.fontSize = size + 'px';
+            }
+        }
+        window.addEventListener('resize', fitHdrDriverName);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHdrDriverName);
         // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
         // this phone, so tapping them again brings it back. Nothing is sent or deleted.
         function clearPickedDriver() {
