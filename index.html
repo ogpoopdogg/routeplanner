@@ -905,7 +905,7 @@
         #app-toast.is-visible { display: block; animation: drop-in .25s var(--ease); }
         /* Undo after adding a stop: a small button beside the mic for 2.5 s, a thin bar runs down */
         #undo-add {
-            position: fixed; right: 82px; bottom: 207.5px; z-index: 1002; display: none; align-items: center; gap: 6px;
+            position: fixed; right: 82px; bottom: 154px; z-index: 1002; display: none; align-items: center; gap: 6px;
             height: 44px; padding: 0 14px 0 11px; overflow: hidden; cursor: pointer;
             font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text);
             background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass); border: 1px solid var(--border-strong); border-radius: 14px;
@@ -919,6 +919,8 @@
         #undo-add .undo-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); opacity: .8; transform-origin: left; }
         #undo-add.is-visible .undo-bar { animation: undo-run var(--undo-ms, 2500ms) linear both; }
         @keyframes undo-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+        /* While the driver list is open, messages sit right at the top, above the list (it starts 70px down) */
+        body.driver-sheet-open #app-toast { top: 12px; }
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
         /* ---------- TOP BAR: Settings | Teach the mic ---------- */
         /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
@@ -975,6 +977,26 @@
         .hdr-right { display: flex; align-items: center; gap: 6px; flex: none; }
         .hdr-share { color: var(--text); border: 1px solid var(--border-strong); }
         #list-btn { bottom: 280px; animation-delay: .4s; }
+        /* Short screens: the right-hand stack gets a bit smaller and closer together, so the top
+           (Pick driver) never covers ADD TO ROUTE. Same order; taller phones are unchanged. */
+        @media (max-height: 700px) {
+            #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 50px; height: 50px; right: 19px; border-radius: 16px; }
+            #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 22px; height: 22px; }
+            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 68px; } #mic-btn-bottom { bottom: 124px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #map-fab { bottom: 292px; } #driver-pick { bottom: 348px; }
+            #undo-add { bottom: 127px; right: 79px; }
+        }
+        @media (max-height: 625px) {
+            #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
+            #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 20px; height: 20px; }
+            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 59px; } #mic-btn-bottom { bottom: 108px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #map-fab { bottom: 255px; } #driver-pick { bottom: 304px; }
+            #undo-add { bottom: 108px; right: 76px; }
+        }
+        @media (max-height: 575px) {
+            #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 40px; height: 40px; right: 24px; border-radius: 13px; }
+            #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 18px; height: 18px; }
+            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 52px; } #mic-btn-bottom { bottom: 96px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #map-fab { bottom: 228px; } #driver-pick { bottom: 272px; }
+            #undo-add { bottom: 94px; right: 74px; }
+        }
         /* After a route is made and numbered the List button pulses and glows until it's tapped once */
         #list-btn.list-glow { color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 18px -2px rgba(245,197,24,0.85); }
         #list-btn.list-glow::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid var(--accent); pointer-events: none; animation: list-glow-ring 1.4s ease-out infinite; }
@@ -982,12 +1004,19 @@
         body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
         body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
-        .driver-sheet-overlay { align-items: flex-start; }
-        .driver-sheet { width: min(440px, calc(100% - 20px)); margin: 70px auto 0; }
+        /* Full width, sitting right on the bottom edge of the screen (thumb reach), with big driver buttons */
+        .driver-sheet-overlay { align-items: flex-end; justify-content: stretch; padding: 0 !important; }
+        .driver-sheet { width: 100%; max-width: none; margin: 70px 0 0; max-height: calc(100% - 70px); overflow-y: auto; border-left: none; border-right: none; border-radius: 22px 22px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+        /* + New driver (and Move stops) at the top of the list, the drivers below */
+        .driver-sheet .driver-sheet-actions { order: -1; margin: 0 0 4px; }
+        /* + New driver: a quiet full-width bar, grey outline, text centred */
+        .driver-sheet .driver-sheet-actions .driver-btn.is-new { flex: 1 1 auto; min-height: 0; height: 40px; padding: 0 14px; font-size: 15px; font-weight: 700; justify-content: center;
+            color: var(--text); background: rgba(255,255,255,0.04); border-style: solid; border-width: 1px; border-color: var(--border-strong); border-radius: 12px; }
+        body.light-mode .driver-sheet .driver-sheet-actions .driver-btn.is-new { background: rgba(15,23,42,0.03); }
         .driver-sheet .driver-bar { flex-direction: column; gap: 7px; overflow: visible; margin: 0; padding: 0; }
         .driver-sheet .driver-btn {
-            flex: none; flex-direction: row; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 14px;
-            font-size: 17px; border-radius: 12px; border-width: 1.5px;
+            flex: none; flex-direction: row; justify-content: space-between; gap: 10px; min-height: 62px; padding: 10px 16px;
+            font-size: 20px; border-radius: 14px; border-width: 1.5px;
         }
         .driver-sheet .driver-btn-meta { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.05); }
         body.light-mode .driver-sheet .driver-btn-meta { background: rgba(15,23,42,0.05); }
@@ -1655,7 +1684,7 @@
         <span id="driver-pick-meta" class="driver-pick-meta"></span>
     </button>
     <!-- Save and Delete: alone in the bottom-right corner -->
-    <button id="save-btn-float" class="fab fab-sm" onclick="saveCurrentRoute()" aria-label="Save" title="Save route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
+    <button id="save-btn-float" class="fab fab-sm" onclick="saveThenNextDriver()" aria-label="Save. Hold to save without picking the next driver" title="Tap: save, then pick the next driver. Hold: just save."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
     <button id="delete-btn-float" class="fab fab-sm" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
 
     <!-- List Button (below Share Button) -->
@@ -5548,6 +5577,8 @@
                     // driver's list since then weren't in it, so the list is only cleared when it is
                     // still exactly what was saved.
                     const sameList = currentDriver !== username || listMatchesSaved(stopsObj, order);
+                    // A short double buzz: the route reached Route Helper
+                    if (navigator.vibrate) { try { navigator.vibrate([40, 70, 40]); } catch (e) {} }
                     if (sameList) {
                         showToast(`Saved ${label}'s route.`);
                         clearWorkingList(username);
@@ -7331,6 +7362,28 @@
         }
         window.addEventListener('resize', fitHdrDriverName);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHdrDriverName);
+        // Save button tap (and the mic's "save"): save, then open the driver list to pick the next
+        // driver. Only when the list was cleared by the save, it landed within 6 s, and nothing else
+        // has been opened meanwhile. Holding Save just saves (no driver list).
+        async function saveThenNextDriver() {
+            const started = Date.now();
+            const ok = await saveCurrentRoute();
+            if (ok !== true || Date.now() - started > 6000) return;
+            const left = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
+            const sheet = document.getElementById('driver-sheet');
+            if (left === 0 && sheet && !sheet.classList.contains('is-open') && getComputedStyle(document.getElementById('map-modal')).display === 'none') openDriverSheet();
+        }
+        (function () {
+            const btn = document.getElementById('save-btn-float');
+            if (!btn) return;
+            let holdTimer = null, held = false;
+            const cancel = () => { clearTimeout(holdTimer); holdTimer = null; };
+            btn.addEventListener('pointerdown', () => { held = false; cancel(); holdTimer = setTimeout(() => { holdTimer = null; held = true; if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} } saveCurrentRoute(); }, 600); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancel));
+            // The hold isn't also a tap (the driver list doesn't open)
+            btn.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+        })();
         // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
         // this phone, so tapping them again brings it back. Nothing is sent or deleted.
         function clearPickedDriver() {
@@ -7352,13 +7405,35 @@
             btn.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
             btn.addEventListener('contextmenu', e => e.preventDefault());
         })();
+        // Bigger invisible tap zones for the right-hand buttons: a tap that just misses one (up to
+        // 14px to its left, 4px above or below) still counts. Only on empty space or a stop row, never
+        // on another button or box, and only when the button itself is showing on top.
+        (function () {
+            const ids = ['save-btn-float', 'delete-btn-float', 'mic-btn-bottom', 'clear-btn-float', 'list-btn', 'map-fab', 'driver-pick'];
+            document.addEventListener('click', e => {
+                if (!e.isTrusted || e.target.closest('button, a, input, select, textarea, label, [contenteditable], [onclick], .drag-grip, .fab, .driver-pick')) return;
+                for (const id of ids) {
+                    const btn = document.getElementById(id);
+                    if (!btn || !btn.offsetParent && getComputedStyle(btn).position !== 'fixed') continue;
+                    const r = btn.getBoundingClientRect();
+                    if (!r.width || e.clientX < r.left - 14 || e.clientX > r.right || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) continue;
+                    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    if (!top || !btn.contains(top)) continue;
+                    e.preventDefault(); e.stopPropagation();
+                    btn.click();
+                    return;
+                }
+            }, true);
+        })();
         let driverSheetDownOnBackdrop = false;
         function openDriverSheet() {
             updateDriverChip();
             document.getElementById('driver-sheet').classList.add('is-open');
+            document.body.classList.add('driver-sheet-open');
         }
         function closeDriverSheet() {
             document.getElementById('driver-sheet').classList.remove('is-open');
+            document.body.classList.remove('driver-sheet-open');
         }
         // A driver tapped in the list. The picked driver with stops on screen just closes the list
         // (Move stops is its own button there).
@@ -7664,6 +7739,24 @@
             if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return false;
             return /^(?:(?:auto|otto|audio|order|auto ?matic(?:ally)?)\s*)?optimi[sz](?:e|ed|ing)?(?: the)?(?: route| stops| everything| it| list)?$/.test(norm);
         }
+        // Mic command "save" (also "save route", "save it"...): same as tapping Save. A customer's own name wins.
+        function isSaveCommand(text) {
+            const norm = normName(text);
+            if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return false;
+            return /^(?:save|saved|safe)(?: the| it| this)?(?: route| list)?(?: now)?$/.test(norm);
+        }
+        // Mic command "driver <name>" (also "pick <name>"): picks that driver, same as tapping them in the
+        // driver list. Returns the driver's key, or '' when it isn't one. A customer's own name wins.
+        function driverFromVoice(text) {
+            const norm = normName(text);
+            if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return '';
+            const m = norm.match(/^(?:driver|drive|diver|driven|pick|pic)\s+(.+)$/);
+            if (!m) return '';
+            const said = m[1].replace(/\s+(?:please|now)$/, '');
+            const list = tickedDrivers().map(d => ({ key: d.key, name: normName(d.label || driverLabel(d.key)) }));
+            const hit = list.find(d => d.name === said) || list.find(d => d.name.split(' ')[0] === said) || list.find(d => normName(d.key) === said);
+            return hit ? hit.key : '';
+        }
         // "auto optimize" said into the mic: opens the map and asks which stop is first (tap its pin, the
         // same as the map's AUTO-OPTIMIZE button), then puts the rest in order from that stop.
         // Cancel closes the map again and nothing changes.
@@ -7710,6 +7803,10 @@
                 try { rec.abort(); } catch (e) {}
                 if (!text) { showToast("Didn't hear a name. Tap the mic and try again.", true); return; }
                 if (isAutoOptimizeCommand(text)) { voiceAutoOptimize(); return; }
+                if (isSaveCommand(text)) { saveThenNextDriver(); return; }
+                const saidDriver = driverFromVoice(text);
+                if (saidDriver) { pickDriverFromSheet(saidDriver); return; }
+                if (/^(?:driver|drive|diver|pick)\b/.test(normName(text)) && !customerIndex().exact[normName(text)]) { showToast(`No driver called "${String(text).replace(/^\S+\s*/, '')}". Check the names in Settings.`, true); return; }
                 const rows = matchSpokenNames(text);
                 const names = rows.filter(r => r.pick && addressData[r.pick]).map(r => r.pick);
                 const missing = rows.filter(r => !r.pick).map(r => r.heard);
@@ -7737,7 +7834,7 @@
                     if (res.isFinal) {
                         const guesses = Array.from({ length: res.length }, (_, k) => res[k] && res[k].transcript.trim()).filter(Boolean);
                         // The phone's first guess is "auto optimize": don't let a sound-alike customer win
-                        parts.push(isAutoOptimizeCommand(guesses[0]) ? guesses[0] : bestGuess(guesses));
+                        parts.push(isAutoOptimizeCommand(guesses[0]) || isSaveCommand(guesses[0]) || driverFromVoice(guesses[0]) ? guesses[0] : bestGuess(guesses));
                     } else if (res[0]) interim.push(res[0].transcript);
                 }
                 finalText = parts.filter(Boolean).join(' ');
@@ -7745,7 +7842,7 @@
                 if (interim.length === 0) { finish(finalText); return; }
                 // Still talking: add now if the words so far are a sure match
                 const soFar = (finalText + ' ' + interim.join(' ')).trim();
-                if (sureVoiceMatch(soFar) || isAutoOptimizeCommand(soFar)) finish(soFar);
+                if (sureVoiceMatch(soFar) || isAutoOptimizeCommand(soFar) || isSaveCommand(soFar) || driverFromVoice(soFar)) finish(soFar);
             };
             rec.onerror = ev => { if (ev && ev.error === 'not-allowed') showToast('The microphone is blocked for this page. Allow it in the browser settings.', true); };
             rec.onend = () => { if (!finished) finish(finalText); };
@@ -8255,7 +8352,9 @@
         let micWakeLockPending = false;
         function micInUse() {
             const sheet = document.getElementById('multi-add-overlay');
-            return !!((sheet && sheet.classList.contains('is-open')) || multiAddRecognition || quickVoiceRec || saidListening);
+            // Also the whole time there are stops on the list, so the phone doesn't lock mid-route
+            const hasStops = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            return !!((sheet && sheet.classList.contains('is-open')) || multiAddRecognition || quickVoiceRec || saidListening || hasStops);
         }
         async function requestMicWakeLock() {
             if (!('wakeLock' in navigator) || micWakeLock || micWakeLockPending || document.visibilityState !== 'visible') return;
