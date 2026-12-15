@@ -919,6 +919,8 @@
         #undo-add .undo-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); opacity: .8; transform-origin: left; }
         #undo-add.is-visible .undo-bar { animation: undo-run var(--undo-ms, 2500ms) linear both; }
         @keyframes undo-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+        /* While the driver list is open, messages sit right at the top, above the list (it starts 70px down) */
+        body.driver-sheet-open #app-toast { top: 12px; }
         #app-toast.is-error { color: #fff; background: rgba(220,38,38,0.92); border-color: rgba(255,255,255,0.2); }
         /* ---------- TOP BAR: Settings | Teach the mic ---------- */
         /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
@@ -1002,12 +1004,13 @@
         body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
         body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
-        .driver-sheet-overlay { align-items: flex-start; }
-        .driver-sheet { width: min(440px, calc(100% - 20px)); margin: 70px auto 0; }
+        /* Sits at the bottom of the screen (thumb reach), with big driver buttons */
+        .driver-sheet-overlay { align-items: flex-end; }
+        .driver-sheet { width: min(440px, calc(100% - 20px)); margin: 70px auto 16px; max-height: calc(100% - 86px); overflow-y: auto; }
         .driver-sheet .driver-bar { flex-direction: column; gap: 7px; overflow: visible; margin: 0; padding: 0; }
         .driver-sheet .driver-btn {
-            flex: none; flex-direction: row; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 14px;
-            font-size: 17px; border-radius: 12px; border-width: 1.5px;
+            flex: none; flex-direction: row; justify-content: space-between; gap: 10px; min-height: 62px; padding: 10px 16px;
+            font-size: 20px; border-radius: 14px; border-width: 1.5px;
         }
         .driver-sheet .driver-btn-meta { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.05); }
         body.light-mode .driver-sheet .driver-btn-meta { background: rgba(15,23,42,0.05); }
@@ -7420,9 +7423,11 @@
         function openDriverSheet() {
             updateDriverChip();
             document.getElementById('driver-sheet').classList.add('is-open');
+            document.body.classList.add('driver-sheet-open');
         }
         function closeDriverSheet() {
             document.getElementById('driver-sheet').classList.remove('is-open');
+            document.body.classList.remove('driver-sheet-open');
         }
         // A driver tapped in the list. The picked driver with stops on screen just closes the list
         // (Move stops is its own button there).
@@ -7734,6 +7739,18 @@
             if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return false;
             return /^(?:save|saved|safe)(?: the| it| this)?(?: route| list)?(?: now)?$/.test(norm);
         }
+        // Mic command "driver <name>" (also "pick <name>"): picks that driver, same as tapping them in the
+        // driver list. Returns the driver's key, or '' when it isn't one. A customer's own name wins.
+        function driverFromVoice(text) {
+            const norm = normName(text);
+            if (!norm || customerIndex().exact[norm] || (voiceAliases[norm] && addressData[voiceAliases[norm]])) return '';
+            const m = norm.match(/^(?:driver|drive|diver|driven|pick|pic)\s+(.+)$/);
+            if (!m) return '';
+            const said = m[1].replace(/\s+(?:please|now)$/, '');
+            const list = tickedDrivers().map(d => ({ key: d.key, name: normName(d.label || driverLabel(d.key)) }));
+            const hit = list.find(d => d.name === said) || list.find(d => d.name.split(' ')[0] === said) || list.find(d => normName(d.key) === said);
+            return hit ? hit.key : '';
+        }
         // "auto optimize" said into the mic: opens the map and asks which stop is first (tap its pin, the
         // same as the map's AUTO-OPTIMIZE button), then puts the rest in order from that stop.
         // Cancel closes the map again and nothing changes.
@@ -7781,6 +7798,9 @@
                 if (!text) { showToast("Didn't hear a name. Tap the mic and try again.", true); return; }
                 if (isAutoOptimizeCommand(text)) { voiceAutoOptimize(); return; }
                 if (isSaveCommand(text)) { saveThenNextDriver(); return; }
+                const saidDriver = driverFromVoice(text);
+                if (saidDriver) { pickDriverFromSheet(saidDriver); return; }
+                if (/^(?:driver|drive|diver|pick)\b/.test(normName(text)) && !customerIndex().exact[normName(text)]) { showToast(`No driver called "${String(text).replace(/^\S+\s*/, '')}". Check the names in Settings.`, true); return; }
                 const rows = matchSpokenNames(text);
                 const names = rows.filter(r => r.pick && addressData[r.pick]).map(r => r.pick);
                 const missing = rows.filter(r => !r.pick).map(r => r.heard);
@@ -7808,7 +7828,7 @@
                     if (res.isFinal) {
                         const guesses = Array.from({ length: res.length }, (_, k) => res[k] && res[k].transcript.trim()).filter(Boolean);
                         // The phone's first guess is "auto optimize": don't let a sound-alike customer win
-                        parts.push(isAutoOptimizeCommand(guesses[0]) || isSaveCommand(guesses[0]) ? guesses[0] : bestGuess(guesses));
+                        parts.push(isAutoOptimizeCommand(guesses[0]) || isSaveCommand(guesses[0]) || driverFromVoice(guesses[0]) ? guesses[0] : bestGuess(guesses));
                     } else if (res[0]) interim.push(res[0].transcript);
                 }
                 finalText = parts.filter(Boolean).join(' ');
@@ -7816,7 +7836,7 @@
                 if (interim.length === 0) { finish(finalText); return; }
                 // Still talking: add now if the words so far are a sure match
                 const soFar = (finalText + ' ' + interim.join(' ')).trim();
-                if (sureVoiceMatch(soFar) || isAutoOptimizeCommand(soFar) || isSaveCommand(soFar)) finish(soFar);
+                if (sureVoiceMatch(soFar) || isAutoOptimizeCommand(soFar) || isSaveCommand(soFar) || driverFromVoice(soFar)) finish(soFar);
             };
             rec.onerror = ev => { if (ev && ev.error === 'not-allowed') showToast('The microphone is blocked for this page. Allow it in the browser settings.', true); };
             rec.onend = () => { if (!finished) finish(finalText); };
@@ -8326,7 +8346,9 @@
         let micWakeLockPending = false;
         function micInUse() {
             const sheet = document.getElementById('multi-add-overlay');
-            return !!((sheet && sheet.classList.contains('is-open')) || multiAddRecognition || quickVoiceRec || saidListening);
+            // Also the whole time there are stops on the list, so the phone doesn't lock mid-route
+            const hasStops = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            return !!((sheet && sheet.classList.contains('is-open')) || multiAddRecognition || quickVoiceRec || saidListening || hasStops);
         }
         async function requestMicWakeLock() {
             if (!('wakeLock' in navigator) || micWakeLock || micWakeLockPending || document.visibilityState !== 'visible') return;
