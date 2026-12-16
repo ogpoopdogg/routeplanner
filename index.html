@@ -3402,20 +3402,23 @@
         }
 
         // ---------- MAP FUNCTIONS (from command.html) ----------
+        // The big map and the pick-a-spot map are only made the first time they're opened (Google bills
+        // each map load), so opening the app makes just the mini map.
         function initMap() {
             if (!google.maps) return;
+            // Address autocomplete (safe to call twice - it only sets itself up once)
+            initPlaces();
+            updateUI();
+            initMiniMap();
+        }
+        function ensureMainMap() {
+            if (map || !(window.google && google.maps)) return;
             map = new google.maps.Map(document.getElementById('map'), {
                 center: { lat: 49.8425, lng: -99.9497 },
                 zoom: 12,
                 gestureHandling: 'greedy',
                 styles: document.body.classList.contains('light-mode') ? [] : mapStyles
             });
-            // Address autocomplete (safe to call twice - it only sets itself up once)
-            initPlaces();
-
-            // Initialize address picker map after main map is ready
-            initAddressPickerMap();
-
             // Add origin marker for tap-order (moved when the shop changes in Settings)
             shopMarker = new google.maps.Marker({
                 position: shopPoint(),
@@ -3423,10 +3426,9 @@
                 title: shopAddress() + ' (start)'
             });
 
-            // Draw initial ordering polylines if any
+            // Draw the stops and route lines made before the map existed
+            if (isOrderingMode || routeState.isFinalized) updateMapMarkersForOrdering();
             redrawRouteFromCurrentState();
-            updateUI();
-            initMiniMap();
         }
 
         // ---------- MINI MAP ----------
@@ -4842,6 +4844,7 @@
         let firstStopPick = null; // { resolve, markers, circles, hidden, hiddenCircles }
         async function askFirstStop() {
             const pendingIds = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            ensureMainMap();
             if (!map || !(window.google && google.maps && google.maps.geometry)) return askFirstStopList(pendingIds);
             if (firstStopPick) finishFirstStopPick(null);
             try { await ensureAllJobsGeocoded(); } catch (e) {}
@@ -6523,6 +6526,7 @@
         // ---------- MAP FUNCTIONS (continued) ----------
         function openMap(zoomToAll) {
             document.getElementById('map-modal').style.display = 'block';
+            ensureMainMap();
             setTimeout(() => {
                 google.maps.event.trigger(map, 'resize');
                 if (zoomToAll) {
