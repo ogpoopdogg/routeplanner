@@ -1031,18 +1031,30 @@
         .mm-dot::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid rgba(57,255,106,0.55); pointer-events: none; opacity: 0; animation: mm-dot-ring 2s ease-out infinite; }
         @keyframes mm-dot-ring { 0% { transform: scale(.9); opacity: .55; } 100% { transform: scale(3); opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { .mm-dot::before { animation: none; } }
-        /* The stop just added: yellow, pulses, with its name beside it for a couple of seconds */
-        .mm-dot.is-new { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; z-index: 3; animation: mm-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
-        .mm-dot.is-new::before, .mm-dot.is-new::after { content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
-            border: 2.5px solid #f5c518; animation: mm-pulse 1.1s ease-out infinite; }
-        .mm-dot.is-new::after { animation-delay: .55s; }
+        /* The newest stop: yellow, a bit bigger, same soft slow radar ring in yellow, and its name stays
+           beside it until the next stop is added */
+        .mm-dot.is-latest { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; box-shadow: 0 0 8px 1px rgba(245,197,24,0.65); z-index: 3; }
+        .mm-dot.is-latest::before { border-color: rgba(245,197,24,0.6); }
         .mm-name { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 800;
-            color: #1a1300; background: #f5c518; box-shadow: 0 4px 10px -4px rgba(0,0,0,0.6); animation: mm-name-in .3s ease-out both; }
+            color: #1a1300; background: #f5c518; box-shadow: 0 4px 10px -4px rgba(0,0,0,0.6); }
         .mm-name.right { left: 26px; } .mm-name.left { right: 26px; }
-        @keyframes mm-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
-        @keyframes mm-pulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.2); opacity: 0; } }
-        @keyframes mm-name-in { 0% { opacity: 0; } 100% { opacity: 1; } }
-        @media (prefers-reduced-motion: reduce) { .mm-dot.is-new, .mm-dot.is-new::before, .mm-dot.is-new::after, .mm-name { animation: none; } }
+        /* Arriving: the dot drops in from above, lands with a small bounce and one wide ripple, then the
+           name fades in from a blur */
+        .mm-dot.is-entering { animation: mm-drop .55s cubic-bezier(.25,1.5,.45,1) var(--mm-t, 0s) both; }
+        .mm-dot.is-entering::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid #f5c518; pointer-events: none; opacity: 0;
+            animation: mm-land .9s ease-out calc(var(--mm-t, 0s) + .3s) both; }
+        .mm-dot.is-entering::before { animation-delay: calc(var(--mm-t, 0s) + 1.2s); }
+        .mm-dot.is-entering .mm-name { animation: mm-name-in .45s ease-out calc(var(--mm-t, 0s) + .35s) both; }
+        @keyframes mm-drop { 0% { transform: translateY(-30px) scale(.5); opacity: 0; } 55% { transform: translateY(0) scale(1.2); opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+        @keyframes mm-land { 0% { transform: scale(.8); opacity: .85; } 100% { transform: scale(4.2); opacity: 0; } }
+        @keyframes mm-name-in { 0% { opacity: 0; filter: blur(4px); } 100% { opacity: 1; filter: blur(0); } }
+        /* The one before it, once a new stop lands: eases from yellow back to green and its name fades away */
+        .mm-dot.is-leaving { animation: mm-to-green 1s ease-in-out var(--mm-t, 0s) both; }
+        .mm-dot.is-leaving .mm-name { animation: mm-name-out .8s ease-out var(--mm-t, 0s) both; }
+        @keyframes mm-to-green { 0% { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; box-shadow: 0 0 8px 1px rgba(245,197,24,0.65); }
+            100% { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #39ff6a; box-shadow: 0 0 6px 1px rgba(57,255,106,0.6); } }
+        @keyframes mm-name-out { 0% { opacity: 1; filter: blur(0); } 100% { opacity: 0; filter: blur(3px); } }
+        @media (prefers-reduced-motion: reduce) { .mm-dot.is-entering, .mm-dot.is-entering::after, .mm-dot.is-entering .mm-name, .mm-dot.is-leaving, .mm-dot.is-leaving .mm-name { animation: none; } .mm-dot.is-leaving .mm-name { display: none; } }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
         /* Full width, sitting right on the bottom edge of the screen (thumb reach), with big driver buttons */
         .driver-sheet-overlay { align-items: flex-end; justify-content: stretch; padding: 0 !important; }
@@ -3448,6 +3460,7 @@
         // floating buttons. The stop just added pulses yellow with its name for 2.2 s. Tap = the old Map
         // button: makes the route (or shows it once made).
         let miniMap = null, miniOverlay = null, miniKnownIds = null, miniNewIds = {}, miniNewTimer = null;
+        let miniLatestId = null, miniLeavingId = null, miniLeaveTimer = null, miniAnimAt = 0; // newest stop (keeps its name) / the one fading back to green
         const miniGeocoding = {}; // stops being looked up (or that failed), so each is asked for only once
         const MINI_MAX_ZOOM = 15;
         function initMiniMap() {
@@ -3483,10 +3496,13 @@
                 const pt = proj.fromLatLngToDivPixel(new google.maps.LatLng(jobs[id].lat, jobs[id].lng));
                 if (!pt) return;
                 const dot = document.createElement('div');
-                dot.className = 'mm-dot' + (miniNewIds[id] ? ' is-new' : '');
+                const latest = id === miniLatestId, leaving = id === miniLeavingId && !latest;
+                dot.className = 'mm-dot' + (latest ? ' is-latest' : '') + (latest && miniNewIds[id] ? ' is-entering' : '') + (leaving ? ' is-leaving' : '');
                 dot.style.left = pt.x + 'px';
                 dot.style.top = pt.y + 'px';
-                if (miniNewIds[id]) {
+                // The dots are rebuilt whenever the map moves: carry on the arrive/fade where it was, not from the start
+                if (miniNewIds[id] || leaving) dot.style.setProperty('--mm-t', -Math.max(0, Date.now() - miniAnimAt) + 'ms');
+                if (latest || leaving) {
                     const tag = document.createElement('div');
                     const onScreen = proj.fromLatLngToContainerPixel(new google.maps.LatLng(jobs[id].lat, jobs[id].lng));
                     tag.className = 'mm-name ' + (onScreen && onScreen.x > w * 0.45 ? 'left' : 'right');
@@ -3514,14 +3530,26 @@
             // Which stops are new since last time (not on first draw or a driver switch with many at once)
             const now = {};
             ids.forEach(id => { now[id] = true; });
+            // The newest stop always keeps its name. When a new one is added the old one fades back to green.
+            const newest = ids.length ? ids[ids.length - 1] : null;
+            let animate = false;
             if (miniKnownIds) {
                 const fresh = ids.filter(id => !miniKnownIds[id] && Date.now() - (Number(jobs[id].timestamp) || 0) < 60000);
                 if (fresh.length > 0 && fresh.length <= 3) {
+                    animate = true;
+                    miniAnimAt = Date.now();
                     miniNewIds = {};
                     fresh.forEach(id => { miniNewIds[id] = true; });
                     clearTimeout(miniNewTimer);
-                    miniNewTimer = setTimeout(() => { miniNewIds = {}; drawMiniDots(); }, 2200);
+                    // Only long enough for the drop-in to play once (the dots are redrawn when the map moves)
+                    miniNewTimer = setTimeout(() => { miniNewIds = {}; drawMiniDots(); }, 1500);
                 } else if (fresh.length > 3) miniNewIds = {};
+            }
+            if (newest !== miniLatestId) {
+                clearTimeout(miniLeaveTimer);
+                miniLeavingId = animate && miniLatestId && now[miniLatestId] ? miniLatestId : null;
+                if (miniLeavingId) miniLeaveTimer = setTimeout(() => { miniLeavingId = null; drawMiniDots(); }, 1000);
+                miniLatestId = newest;
             }
             miniKnownIds = now;
             Object.keys(miniNewIds).forEach(id => { if (!now[id]) delete miniNewIds[id]; });
