@@ -1722,7 +1722,7 @@
                 <span id="past-title" class="customer-title">Past routes</span>
                 <button type="button" class="static-note-close" onclick="closePastRoutes()" aria-label="Close">✕</button>
             </div>
-            <p class="settings-help">Every route shows the day it was saved and its delivery day. A route saved at noon or later is for the next day; one saved in the morning is for that same day. Tap a route to see its list. Hold it to open it on the map, numbered.</p>
+            <p class="settings-help">Every route shows the day it was saved and its delivery day. A route saved at noon or later is for the next day; one saved in the morning is for that same day. Friday-afternoon and weekend saves are for Monday. Tap a route to see its list. Hold it to open it on the map, numbered.</p>
             <div class="past-mode" role="radiogroup" aria-label="Search by">
                 <label><input type="radio" name="past-mode" value="delivery" checked onchange="pastModeChanged()">Delivery day</label>
                 <label><input type="radio" name="past-mode" value="saved" onchange="pastModeChanged()">Saved day</label>
@@ -7530,7 +7530,8 @@
         }
         // Delivery day of a save: routes are made the day before, so a save at noon or later is for the
         // next day, and one before noon (an early-morning edit, or a route finished just after midnight)
-        // is for that same day. Weekends are not skipped. Returns 'YYYY-MM-DD'.
+        // is for that same day. No deliveries on weekends (Justin, Dec 16 2026): a day that lands on
+        // Saturday or Sunday moves to Monday, so Friday-afternoon and weekend saves are Monday's. Returns 'YYYY-MM-DD'.
         const PAST_NEXT_DAY_FROM_HOUR = 12;
         function pastDayStr(ms) {
             const p = brandonParts(ms);
@@ -7539,7 +7540,12 @@
         function pastDeliveryDay(ms) {
             const p = brandonParts(ms);
             const day = pastDayStr(ms);
-            return p.hh >= PAST_NEXT_DAY_FROM_HOUR ? pastAddDays(day, 1) : day;
+            let out = p.hh >= PAST_NEXT_DAY_FROM_HOUR ? pastAddDays(day, 1) : day;
+            const [y, m, d] = out.split('-').map(Number);
+            const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 Sunday, 6 Saturday
+            if (wd === 6) out = pastAddDays(out, 2);
+            else if (wd === 0) out = pastAddDays(out, 1);
+            return out;
         }
         function pastMode() {
             const el = document.querySelector('input[name="past-mode"]:checked');
@@ -7602,10 +7608,11 @@
             let fromStr = document.getElementById('past-from').value || PAST_FIRST_DAY;
             let toStr = document.getElementById('past-to').value || pastTodayStr();
             if (fromStr > toStr) { const t = fromStr; fromStr = toStr; toStr = t; document.getElementById('past-from').value = fromStr; document.getElementById('past-to').value = toStr; }
-            // Saved day: saves on those days. Delivery day: saves from noon the day before From to just before noon on the day after To.
+            // Saved day: saves on those days. Delivery day: saves from noon three days before From (Monday's
+            // route can be saved Friday afternoon) to just before noon on To, then kept only if their delivery day fits.
             const byDelivery = pastMode() === 'delivery';
             const shift = byDelivery ? (PAST_NEXT_DAY_FROM_HOUR - 24) * 3600000 : 0;
-            const start = pastDayStartMs(fromStr) + shift, end = pastDayStartMs(pastAddDays(toStr, 1)) + shift - 1;
+            const start = pastDayStartMs(byDelivery ? pastAddDays(fromStr, -2) : fromStr) + shift, end = pastDayStartMs(pastAddDays(toStr, 1)) + shift - 1;
             if (!isFinite(start) || !isFinite(end)) { statusEl.textContent = 'Pick a From and To date.'; statusEl.classList.add('is-error'); return; }
             const picked = document.getElementById('past-driver').value;
             const drivers = picked ? [picked] : pastDriverKeys();
@@ -7627,7 +7634,9 @@
                             return out;
                         })));
                 if (seq !== pastLoadSeq) return; // a newer search started
-                pastResults = [].concat(...lists).sort((a, b) => b.at - a.at);
+                pastResults = [].concat(...lists)
+                    .filter(r => !byDelivery || (pastDeliveryDay(r.at) >= fromStr && pastDeliveryDay(r.at) <= toStr))
+                    .sort((a, b) => b.at - a.at);
                 renderPastRoutes();
             } catch (err) {
                 if (seq !== pastLoadSeq) return;
