@@ -8,7 +8,7 @@
 //    so it can offer a Refresh ("A new version of Route Planner is ready").
 // Everything from other sites (Firebase, Google Maps, fonts) is left alone.
 // Bumping CACHE_NAME also deletes the old cache.
-const CACHE_NAME = 'ec-route-planner-v23';
+const CACHE_NAME = 'ec-route-planner-v24';
 const APP_FILES = ['', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon2.png'];
 const scopePath = new URL(self.registration.scope).pathname;
 
