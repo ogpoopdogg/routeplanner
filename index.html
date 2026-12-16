@@ -2575,7 +2575,6 @@
                 const addBtn = document.querySelector('#stop-panel .btn-add');
                 const addBtnOriginalText = addBtn ? addBtn.textContent : 'ADD TO ROUTE';
                 if (addBtn) { addBtn.disabled = true; addBtn.textContent = 'Geocoding…'; }
-                const geocoder = new google.maps.Geocoder();
                 const placeGeocodedStop = (results, status) => {
                     if (addBtn) { addBtn.disabled = false; addBtn.textContent = addBtnOriginalText; }
                     if (status !== 'OK' || results.length === 0) {
@@ -2618,7 +2617,7 @@
                 // Waits for the address lookup, so whoever called addJob (the mic) knows the stop is in
                 await new Promise(done => {
                     setTimeout(done, 20000); // never wait forever for Google
-                    geocoder.geocode({ address: address + ', ' + city, region: 'ca' }, (results, status) => {
+                    geocodeCached(address + ', ' + city, (results, status) => {
                         try { placeGeocodedStop(results, status); } finally { done(); }
                     });
                 });
@@ -3685,14 +3684,47 @@
         // ======== PORTED TAP-TO-ORDER FUNCTIONS ========
 
         // ---- Geocoding ----
+        // Address lookups are saved on this phone (ec_geocode_cache, 90 days, newest 2000), so the same
+        // customer address is only ever looked up once; Google is asked again only for a new address.
+        // Same callback shape as google.maps.Geocoder().geocode(request, cb).
+        const GEOCODE_CACHE_KEY = 'ec_geocode_cache';
+        const GEOCODE_CACHE_DAYS = 90, GEOCODE_CACHE_MAX = 2000;
+        const geocodeInFlight = {};
+        function readGeocodeCache() { try { return JSON.parse(localStorage.getItem(GEOCODE_CACHE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+        function geocodeCached(query, cb) {
+            const key = String(query || '').trim().toLowerCase().replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ');
+            const all = readGeocodeCache();
+            const hit = all[key];
+            if (hit && isFinite(hit.lat) && isFinite(hit.lng) && Date.now() - (hit.t || 0) < GEOCODE_CACHE_DAYS * 86400000) {
+                cb([{ geometry: { location: { lat: () => hit.lat, lng: () => hit.lng } } }], 'OK');
+                return;
+            }
+            // Already being looked up (two stops at the same address): wait for that answer
+            if (geocodeInFlight[key]) { geocodeInFlight[key].push(cb); return; }
+            geocodeInFlight[key] = [cb];
+            new google.maps.Geocoder().geocode({ address: query, region: 'ca' }, (results, status) => {
+                const waiting = geocodeInFlight[key] || [];
+                delete geocodeInFlight[key];
+                if (status === 'OK' && results && results.length > 0) {
+                    try {
+                        const loc = results[0].geometry.location;
+                        const fresh = readGeocodeCache();
+                        fresh[key] = { lat: loc.lat(), lng: loc.lng(), t: Date.now() };
+                        const keys = Object.keys(fresh);
+                        if (keys.length > GEOCODE_CACHE_MAX) keys.sort((a, b) => (fresh[a].t || 0) - (fresh[b].t || 0)).slice(0, keys.length - GEOCODE_CACHE_MAX).forEach(k => delete fresh[k]);
+                        localStorage.setItem(GEOCODE_CACHE_KEY, JSON.stringify(fresh));
+                    } catch (e) { /* storage full: still works, just not saved */ }
+                }
+                waiting.forEach(fn => { try { fn(results, status); } catch (e) { console.warn(e); } });
+            });
+        }
         function geocodeJob(jobId) {
             const job = jobs[jobId];
             if (!job) return Promise.reject("Job not found");
             if (job.lat && job.lng) return Promise.resolve({ lat: job.lat, lng: job.lng });
             const address = job.pickup_location + ', ' + job.city;
-            const geocoder = new google.maps.Geocoder();
             return new Promise((resolve, reject) => {
-                geocoder.geocode({ address: address, region: 'ca' }, (results, status) => {
+                geocodeCached(address, (results, status) => {
                     if (status === 'OK' && results.length > 0) {
                         const loc = results[0].geometry.location;
                         const lat = loc.lat();
@@ -3718,10 +3750,36 @@
         }
 
         // ---- Route API helpers ----
+        // Road lines between two stops are saved on this phone (ec_segment_cache, 30 days, newest 600),
+        // since the same customers come up day after day. Only new pairs of stops go to Google.
+        const SEGMENT_STORE_KEY = 'ec_segment_cache';
+        const SEGMENT_STORE_DAYS = 30, SEGMENT_STORE_MAX = 600;
+        let segmentStore = null;
+        function readSegmentStore() {
+            if (!segmentStore) { try { segmentStore = JSON.parse(localStorage.getItem(SEGMENT_STORE_KEY) || '{}') || {}; } catch (e) { segmentStore = {}; } }
+            return segmentStore;
+        }
+        function saveSegment(key, encoded, secs) {
+            try {
+                const all = readSegmentStore();
+                all[key] = { p: encoded, s: isFinite(secs) ? secs : null, t: Date.now() };
+                const keys = Object.keys(all);
+                if (keys.length > SEGMENT_STORE_MAX) keys.sort((a, b) => (all[a].t || 0) - (all[b].t || 0)).slice(0, keys.length - SEGMENT_STORE_MAX).forEach(k => delete all[k]);
+                localStorage.setItem(SEGMENT_STORE_KEY, JSON.stringify(all));
+            } catch (e) { /* storage full: still works, just not saved */ }
+        }
         async function getDrivingPath(originLatLng, destLatLng) {
             const cacheKey = segmentKey(originLatLng, destLatLng);
             if (segmentCache[cacheKey]) {
                 return segmentCache[cacheKey];
+            }
+            // Saved on this phone from an earlier day: no need to ask Google again
+            const savedLeg = readSegmentStore()[cacheKey];
+            if (savedLeg && savedLeg.p && Date.now() - (savedLeg.t || 0) < SEGMENT_STORE_DAYS * 86400000 && window.google && google.maps.geometry) {
+                const decodedSaved = google.maps.geometry.encoding.decodePath(savedLeg.p);
+                segmentCache[cacheKey] = decodedSaved;
+                if (isFinite(savedLeg.s)) segmentDurationCache[cacheKey] = savedLeg.s;
+                return decodedSaved;
             }
             try {
                 const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
@@ -3747,6 +3805,7 @@
                     segmentCache[cacheKey] = decoded;
                     const secs = parseFloat(String(data.routes[0].duration || '').replace('s', ''));
                     if (isFinite(secs)) segmentDurationCache[cacheKey] = secs;
+                    saveSegment(cacheKey, encoded, secs);
                     return decoded;
                 } else {
                     throw new Error("No route found");
