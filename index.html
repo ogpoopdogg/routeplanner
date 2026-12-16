@@ -391,17 +391,24 @@
         }
         @keyframes job-item-new-ring { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.08); opacity: 0; } }
         @keyframes job-item-new-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
-        .job-item-new { animation: job-item-new-in .35s var(--spring), job-item-new-pulse 3.2s ease-out forwards; border-color: #3b82f6 !important; }
+        /* GPU only (so it can't stutter while the app is busy): the blue tint + glow sit on their own layer
+           under the text and fade out with opacity; the swell is a transform */
+        @keyframes job-item-new-swell { 0%, 15% { transform: scale(1.025); } 40%, 100% { transform: scale(1); } }
+        @keyframes job-item-new-tint { 0%, 15% { opacity: 1; } 40% { opacity: .47; } 100% { opacity: 0; } }
+        .job-item-new { animation: job-item-new-in .35s var(--spring), job-item-new-swell 3.2s ease-out forwards; border-color: #3b82f6 !important; isolation: isolate; will-change: transform; }
+        .job-item-new::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; z-index: -1; pointer-events: none; background: rgba(37,99,235,0.30);
+            box-shadow: 0 0 22px 4px rgba(96,165,250,0.35); opacity: 0; animation: job-item-new-tint 3.2s ease-out forwards; will-change: opacity; }
         .job-item-new::after { content: ""; position: absolute; inset: -2px; border-radius: 15px; border: 2px solid rgba(96,165,250,0.6); opacity: 1; pointer-events: none; z-index: 1; animation: job-item-new-ring 1.4s ease-out; }
         /* A stop was just added: a big burst from the card so it's obvious */
         .add-burst { position: fixed; z-index: 1500; pointer-events: none; border-radius: 50%; transform: translate(-50%, -50%) scale(0);
             background: radial-gradient(circle, rgba(96,165,250,0.55) 0%, rgba(59,130,246,0.28) 40%, rgba(59,130,246,0) 70%);
             animation: add-burst .75s cubic-bezier(.2,.7,.2,1) forwards; }
         .add-burst.ring { background: none; border: 4px solid rgba(96,165,250,0.85); animation-duration: .9s; }
-        @keyframes add-burst { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 70% { opacity: .8; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+        @keyframes add-burst { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 70% { opacity: .8; } 100% { transform: translate(-50%, -50%) scale(var(--burst-s, 1)); opacity: 0; } }
+        .add-burst { will-change: transform, opacity; }
         @keyframes job-item-new-pop { 0% { transform: scale(.9); } 35% { transform: scale(1.06); } 60% { transform: scale(.98); } 100% { transform: scale(1); } }
-        .job-item-new.pop { animation: job-item-new-pop .6s var(--spring), job-item-new-pulse 3.2s ease-out forwards; }
-        @media (prefers-reduced-motion: reduce) { .add-burst { display: none; } .job-item-new.pop { animation: job-item-new-pulse 3.2s ease-out forwards; } }
+        .job-item-new.pop { animation: job-item-new-swell 3.2s ease-out forwards; }
+        @media (prefers-reduced-motion: reduce) { .add-burst { display: none; } .job-item-new.pop, .job-item-new { animation: none; } }
         .job-number {
             flex-shrink: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 8px;
             font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--accent-ink);
@@ -1043,12 +1050,19 @@
         .mm-name.right { left: 26px; } .mm-name.left { right: 26px; }
         /* Arriving: slams onto the map as if thrown from behind the camera (starts huge and blurred, hits
            in a quarter second, squashes and settles), with an impact ripple; the name slams in just after */
-        .mm-dot.is-entering { animation: mm-slam .5s linear both; will-change: transform, opacity, filter; }
+        .mm-dot.is-entering { animation: mm-slam .5s linear both; will-change: transform, opacity; }
+        /* The blurry start is a soft yellow glow that shrinks with the dot and fades as the sharp dot fades
+           in: looks like the old blur, but (unlike filter: blur) it runs on the GPU */
+        .mm-ghost { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; pointer-events: none; z-index: 4;
+            background: radial-gradient(circle, rgba(245,197,24,0.95) 0%, rgba(245,197,24,0.7) 35%, rgba(245,197,24,0) 70%);
+            animation: mm-ghost .5s linear both; will-change: transform, opacity; }
+        @keyframes mm-ghost { 0% { transform: scale(5); opacity: 0; animation-timing-function: cubic-bezier(.55,0,1,.45); }
+            32% { opacity: .35; } 45% { transform: scale(1); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
         .mm-dot.is-entering::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.6px solid #f5c518; pointer-events: none; opacity: 0;
             animation: mm-land .8s cubic-bezier(.1,.7,.3,1) .22s both; will-change: transform, opacity; }
         .mm-dot.is-entering .mm-name { animation: mm-name-slam .4s linear .2s both; will-change: transform, opacity; }
-        @keyframes mm-slam { 0% { transform: scale(5); opacity: 0; filter: blur(5px); animation-timing-function: cubic-bezier(.55,0,1,.45); }
-            45% { transform: scale(1); opacity: 1; filter: blur(0); animation-timing-function: ease-out; }
+        @keyframes mm-slam { 0% { transform: scale(5); opacity: 0; animation-timing-function: cubic-bezier(.55,0,1,.45); }
+            45% { transform: scale(1); opacity: 1; animation-timing-function: ease-out; }
             60% { transform: scale(1.35, .7); } 75% { transform: scale(.9, 1.12); } 88% { transform: scale(1.04, .97); } 100% { transform: scale(1); opacity: 1; } }
         @keyframes mm-name-slam { 0% { transform: translateY(-50%) scale(2.4); opacity: 0; animation-timing-function: cubic-bezier(.55,0,1,.45); }
             45% { transform: translateY(-50%) scale(1); opacity: 1; animation-timing-function: ease-out; } 65% { transform: translateY(-50%) scale(1.08); } 100% { transform: translateY(-50%) scale(1); opacity: 1; } }
@@ -1057,11 +1071,11 @@
         /* (GPU only: the green dot is already underneath; a yellow copy on top shrinks and fades out) */
         .mm-dot.is-leaving::after { content: ""; position: absolute; inset: -4.5px; border-radius: 50%; background: #f5c518; border: 2.5px solid #fff;
             box-shadow: 0 0 8px 1px rgba(245,197,24,0.65); pointer-events: none; animation: mm-to-green 1s ease-in-out both; will-change: transform, opacity; }
-        .mm-dot.is-leaving .mm-name { animation: mm-name-out .8s ease-out both; will-change: opacity, filter; }
+        .mm-dot.is-leaving .mm-name { animation: mm-name-out .8s ease-out both; will-change: transform, opacity; }
         .mm-dot.is-leaving .mm-name.right { left: 24px; } .mm-dot.is-leaving .mm-name.left { right: 24px; }
         @keyframes mm-to-green { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(.78); opacity: 0; } }
-        @keyframes mm-name-out { 0% { opacity: 1; filter: blur(0); } 100% { opacity: 0; filter: blur(3px); } }
-        @media (prefers-reduced-motion: reduce) { .mm-dot.is-entering, .mm-dot.is-entering::after, .mm-dot.is-entering .mm-name, .mm-dot.is-leaving::after, .mm-dot.is-leaving .mm-name { animation: none; } .mm-dot.is-leaving::after { display: none; } .mm-dot.is-leaving .mm-name { display: none; } }
+        @keyframes mm-name-out { 0% { opacity: 1; transform: translateY(-50%) scale(1); } 100% { opacity: 0; transform: translateY(-50%) scale(.9); } }
+        @media (prefers-reduced-motion: reduce) { .mm-ghost { display: none; } .mm-dot.is-entering, .mm-dot.is-entering::after, .mm-dot.is-entering .mm-name, .mm-dot.is-leaving::after, .mm-dot.is-leaving .mm-name { animation: none; } .mm-dot.is-leaving::after { display: none; } .mm-dot.is-leaving .mm-name { display: none; } }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
         /* Full width, sitting right on the bottom edge of the screen (thumb reach), with big driver buttons */
         .driver-sheet-overlay { align-items: flex-end; justify-content: stretch; padding: 0 !important; }
@@ -2871,12 +2885,17 @@
             // the route order is set on the map.
             pendingIds.sort((a, b) => ((Number(jobs[b].timestamp) || 0) - (Number(jobs[a].timestamp) || 0)) || (a < b ? 1 : a > b ? -1 : 0));
             pendingIds.forEach(id => { html += stopCardHtml(id, '-', id === lastAddedJobId); });
+            // Nothing changed since the last draw (and nothing else touched the cards since): leave them
+            // alone, so their animations keep running instead of restarting
+            if (container._simpleHtml === html && container.innerHTML === container._simpleDom) return;
             container.innerHTML = html;
+            container._simpleHtml = html;
             if (lastAddedJobId && pendingIds.includes(lastAddedJobId) && burstShownFor !== lastAddedJobId) {
                 const newItem = container.querySelector('.job-item-new');
                 if (newItem) { burstShownFor = lastAddedJobId; showAddBurst(newItem); }
             }
             attachStopCardListeners(container);
+            container._simpleDom = container.innerHTML;
         }
 
         // A big pulse from a stop that was just added (once per stop), and it's brought into view if needed.
@@ -2892,7 +2911,9 @@
                 b.className = 'add-burst' + extra;
                 b.style.left = (box.left + box.width / 2) + 'px';
                 b.style.top = (Math.min(Math.max(box.top, 70), window.innerHeight - 40) + box.height / 2) + 'px';
-                b.style.width = b.style.height = (extra ? size * 0.7 : size) + 'px';
+                // The soft glow is drawn at a quarter size and scaled up (same look, far less to draw)
+                b.style.width = b.style.height = (extra ? size * 0.7 : size / 4) + 'px';
+                if (!extra) b.style.setProperty('--burst-s', '4');
                 document.body.appendChild(b);
                 setTimeout(() => b.remove(), 1000);
             });
@@ -3516,7 +3537,7 @@
                     const dot = document.createElement('div');
                     pin.appendChild(dot);
                     ov.box.appendChild(pin);
-                    p = miniPins[id] = { pin, dot, tag: null, cls: '' };
+                    p = miniPins[id] = { pin, dot, tag: null, cls: '', ghost: null };
                     // A stop that slams in starts its radar ring once it has landed
                     if (miniNewIds[id]) dot.style.setProperty('--mm-ring-delay', '1.1s');
                 }
@@ -3524,6 +3545,12 @@
                 const entering = latest && (!!miniNewIds[id] || p.cls.indexOf('is-entering') !== -1);
                 const cls = 'mm-dot' + (latest ? ' is-latest' : '') + (entering ? ' is-entering' : '') + (leaving ? ' is-leaving' : '');
                 if (cls !== p.cls) { p.dot.className = cls; p.cls = cls; }
+                if (entering && !p.ghost) {
+                    p.ghost = document.createElement('div');
+                    p.ghost.className = 'mm-ghost';
+                    p.pin.appendChild(p.ghost);
+                    setTimeout(() => { if (p.ghost) { p.ghost.remove(); p.ghost = null; } }, 600);
+                }
                 p.pin.style.transform = 'translate3d(' + pt.x + 'px,' + pt.y + 'px,0)';
                 p.pin.style.zIndex = latest ? '3' : (leaving ? '2' : '');
                 if (latest || leaving) {
@@ -3787,7 +3814,12 @@
         const GEOCODE_CACHE_KEY = 'ec_geocode_cache';
         const GEOCODE_CACHE_DAYS = 90, GEOCODE_CACHE_MAX = 2000;
         const geocodeInFlight = {};
-        function readGeocodeCache() { try { return JSON.parse(localStorage.getItem(GEOCODE_CACHE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+        let geocodeCacheMem = null; // parsed once, not on every lookup
+        function readGeocodeCache() {
+            if (geocodeCacheMem) return geocodeCacheMem;
+            try { geocodeCacheMem = JSON.parse(localStorage.getItem(GEOCODE_CACHE_KEY) || '{}') || {}; } catch (e) { geocodeCacheMem = {}; }
+            return geocodeCacheMem;
+        }
         function geocodeCached(query, cb) {
             const key = String(query || '').trim().toLowerCase().replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ');
             const all = readGeocodeCache();
