@@ -2903,7 +2903,13 @@
         function showAddBurst(item) {
             item.classList.add('pop');
             const r = item.getBoundingClientRect();
-            if (r.top < 70 || r.bottom > window.innerHeight) item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (r.top < 70 || r.bottom > window.innerHeight) {
+                // Bring the page back so the mini map and the new stop (top of the list, right under it) both show
+                const wrap = document.getElementById('mini-map-wrap'), hdr = document.querySelector('header');
+                const shift = wrap && hdr ? wrap.getBoundingClientRect().top - hdr.getBoundingClientRect().bottom - 6 : null;
+                if (shift !== null && r.bottom - shift <= window.innerHeight) window.scrollBy({ top: shift, behavior: 'smooth' });
+                else item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
             const box = item.getBoundingClientRect();
             const size = Math.max(window.innerWidth, window.innerHeight) * 1.3;
             ['', ' ring'].forEach(extra => {
@@ -7239,6 +7245,7 @@
             const panel = document.getElementById('stop-panel');
             if (!panel) return;
             panel.classList.toggle('collapsed', !!collapsed);
+            if (collapsed && typeof placeFabStack === 'function') placeFabStack();
             const btn = document.getElementById('stop-panel-toggle');
             if (btn) btn.setAttribute('aria-label', collapsed ? 'Expand' : 'Collapse');
         }
@@ -7678,6 +7685,41 @@
             }
         }
         window.addEventListener('resize', fitHdrDriverName);
+
+        // The floating stack starts right under the mini map: the driver button's top sits just below the
+        // map's bottom edge (page at the top, ADD TO ROUTE folded), then List, Clear and the mic under it.
+        // If there isn't room above Delete, the gaps between them shrink, and only then does it creep up.
+        function placeFabStack() {
+            const wrap = document.getElementById('mini-map-wrap'), panel = document.getElementById('stop-panel');
+            const ids = ['driver-pick', 'list-btn', 'clear-btn-float', 'mic-btn-bottom'];
+            const els = ids.map(id => document.getElementById(id));
+            const undo = document.getElementById('undo-add'), del = document.getElementById('delete-btn-float');
+            if (!wrap || !del || els.some(e => !e) || (panel && !panel.classList.contains('collapsed'))) return;
+            // Start from the sizes and spacing in the style sheet
+            els.concat(undo ? [undo] : []).forEach(e => { e.style.top = ''; e.style.bottom = ''; });
+            const H = window.innerHeight, cs = e => getComputedStyle(e);
+            const bottoms = els.map(e => parseFloat(cs(e).bottom)), heights = els.map(e => e.offsetHeight);
+            const undoOff = undo ? parseFloat(cs(undo).bottom) - bottoms[3] : 0;
+            const gaps = [0, 1, 2].map(i => Math.max(0, (bottoms[i] - bottoms[i + 1] - heights[i + 1])));
+            const start = wrap.getBoundingClientRect().bottom + window.scrollY + 8;
+            let limit = H - parseFloat(cs(del).bottom) - del.offsetHeight - 24; // keep 24px clear above Delete
+            const total = heights.reduce((a, b) => a + b, 0);
+            const g = gaps.reduce((a, b) => a + b, 0);
+            let k = 1;
+            if (g > 0 && start + total + g > limit) {
+                const kMin = Math.min(1, 4 / Math.max(1, Math.min(...gaps))); // never closer than 4px
+                if (start + total + g * kMin > limit) limit += 12; // very short screen: 12px above Delete is enough
+                k = Math.max(kMin, (limit - start - total) / g);
+            }
+            let top = Math.min(start, limit - total - g * k);
+            els.forEach((e, i) => {
+                e.style.top = top + 'px'; e.style.bottom = 'auto';
+                top += heights[i] + (i < 3 ? gaps[i] * k : 0);
+            });
+            if (undo) undo.style.bottom = (H - top + undoOff) + 'px';
+        }
+        window.addEventListener('resize', placeFabStack);
+        window.addEventListener('load', placeFabStack);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHdrDriverName);
         // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
         // this phone, so tapping them again brings it back. Nothing is sent or deleted.
