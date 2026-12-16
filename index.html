@@ -1003,6 +1003,28 @@
         @keyframes list-glow-ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.55); opacity: 0; } }
         body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
         body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
+        /* ---------- MINI MAP (preview of the stops, under ADD TO ROUTE) ---------- */
+        #mini-map-wrap { position: relative; height: 190px; margin: 10px 12px 4px; border-radius: 16px; overflow: hidden; cursor: pointer;
+            border: 1px solid var(--border-strong); background: #1a2130; box-shadow: 0 10px 24px -14px rgba(0,0,0,0.6); }
+        body.light-mode #mini-map-wrap { background: #eef1f5; }
+        @media (max-height: 700px) { #mini-map-wrap { height: 150px; } }
+        #mini-map { position: absolute; inset: 0; pointer-events: none; }
+        #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+            letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
+        body.light-mode #mini-map-wrap .mm-badge { background: rgba(255,255,255,0.9); color: #111; }
+        .mm-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #22c55e; border: 2.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+        /* The stop just added: yellow, pulses, with its name beside it for a couple of seconds */
+        .mm-dot.is-new { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; z-index: 3; animation: mm-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+        .mm-dot.is-new::before, .mm-dot.is-new::after { content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+            border: 2.5px solid #f5c518; animation: mm-pulse 1.1s ease-out infinite; }
+        .mm-dot.is-new::after { animation-delay: .55s; }
+        .mm-name { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 800;
+            color: #1a1300; background: #f5c518; box-shadow: 0 4px 10px -4px rgba(0,0,0,0.6); animation: mm-name-in .3s ease-out both; }
+        .mm-name.right { left: 26px; } .mm-name.left { right: 26px; }
+        @keyframes mm-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes mm-pulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.2); opacity: 0; } }
+        @keyframes mm-name-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .mm-dot.is-new, .mm-dot.is-new::before, .mm-dot.is-new::after, .mm-name { animation: none; } }
         /* ---------- DRIVER LIST (opened from the top bar) ---------- */
         /* Full width, sitting right on the bottom edge of the screen (thumb reach), with big driver buttons */
         .driver-sheet-overlay { align-items: flex-end; justify-content: stretch; padding: 0 !important; }
@@ -1336,6 +1358,12 @@
         <!-- ETA Display -->
         <div id="eta-display" style="display:none;">
             <span>Total ETA: <span id="eta-time">0</span> <span id="eta-adjusted" style="display:none;">(<span id="eta-adjusted-time">0</span>)</span> <span id="eta-distance-display" style="display:inline;">| <span id="eta-distance">0</span> km</span></span>
+        </div>
+
+        <!-- Mini map: a preview of every stop on the list (tap it for the big map) -->
+        <div id="mini-map-wrap" onclick="openMiniMapBig()" role="button" aria-label="Map preview of the stops. Tap to open the map">
+            <div id="mini-map"></div>
+            <div id="mini-map-count" class="mm-badge"></div>
         </div>
 
         <!-- Job List Container -->
@@ -1778,6 +1806,7 @@
             try { localStorage.setItem('ec_theme', mode === 'light' ? 'light' : 'dark'); } catch (e) {}
             if (typeof map !== 'undefined' && map) map.setOptions({ styles: mode === 'light' ? [] : mapStyles });
             if (typeof pickerMap !== 'undefined' && pickerMap) pickerMap.setOptions({ styles: mode === 'light' ? [] : mapStyles });
+            if (typeof miniMap !== 'undefined' && miniMap) miniMap.setOptions({ styles: mode === 'light' ? [] : mapStyles });
         }
         function toggleTheme() {
             const mode = document.body.classList.contains('light-mode') ? 'dark' : 'light';
@@ -2784,6 +2813,7 @@
         function renderList() {
             persistRouteState();
             updateMakeRouteButton();
+            updateMiniMap();
             // A stop is being dragged: redraw once it's dropped, so the card isn't pulled out of the finger
             if (dragState) { dragRenderPending = true; return; }
             if (isOrderingMode || routeState.isFinalized) {
@@ -3391,6 +3421,99 @@
             // Draw initial ordering polylines if any
             redrawRouteFromCurrentState();
             updateUI();
+            initMiniMap();
+        }
+
+        // ---------- MINI MAP ----------
+        // A small, still preview of every stop on the list: green dots, no numbers. It zooms to fit all
+        // the stops (not closer than street level for one stop), leaving room on the right for the
+        // floating buttons. The stop just added pulses yellow with its name for 2.2 s. Tap = big map.
+        let miniMap = null, miniOverlay = null, miniKnownIds = null, miniNewIds = {}, miniNewTimer = null;
+        const MINI_MAX_ZOOM = 15;
+        function initMiniMap() {
+            const el = document.getElementById('mini-map');
+            if (!el || miniMap || !window.google || !google.maps) return;
+            miniMap = new google.maps.Map(el, {
+                center: shopPoint(), zoom: 11, disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
+                gestureHandling: 'none', styles: document.body.classList.contains('light-mode') ? [] : mapStyles
+            });
+            // One overlay draws every dot as plain HTML, so the pulse is just CSS
+            miniOverlay = new google.maps.OverlayView();
+            miniOverlay.onAdd = function () {
+                this.box = document.createElement('div');
+                this.box.style.position = 'absolute';
+                this.getPanes().overlayMouseTarget.appendChild(this.box);
+            };
+            miniOverlay.onRemove = function () { if (this.box) this.box.remove(); };
+            miniOverlay.draw = drawMiniDots;
+            miniOverlay.setMap(miniMap);
+            updateMiniMap();
+        }
+        function miniStops() {
+            return Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup' && isFinite(jobs[id].lat) && isFinite(jobs[id].lng) && (jobs[id].lat || jobs[id].lng))
+                .sort((a, b) => (jobs[a].timestamp || 0) - (jobs[b].timestamp || 0));
+        }
+        function drawMiniDots() {
+            const ov = miniOverlay;
+            if (!ov || !ov.box || !ov.getProjection()) return;
+            const proj = ov.getProjection();
+            const w = document.getElementById('mini-map').clientWidth;
+            ov.box.innerHTML = '';
+            miniStops().forEach(id => {
+                const pt = proj.fromLatLngToDivPixel(new google.maps.LatLng(jobs[id].lat, jobs[id].lng));
+                if (!pt) return;
+                const dot = document.createElement('div');
+                dot.className = 'mm-dot' + (miniNewIds[id] ? ' is-new' : '');
+                dot.style.left = pt.x + 'px';
+                dot.style.top = pt.y + 'px';
+                if (miniNewIds[id]) {
+                    const tag = document.createElement('div');
+                    const onScreen = proj.fromLatLngToContainerPixel(new google.maps.LatLng(jobs[id].lat, jobs[id].lng));
+                    tag.className = 'mm-name ' + (onScreen && onScreen.x > w * 0.45 ? 'left' : 'right');
+                    tag.textContent = jobs[id].name || '';
+                    dot.appendChild(tag);
+                }
+                ov.box.appendChild(dot);
+            });
+        }
+        function updateMiniMap() {
+            const ids = miniStops();
+            const count = document.getElementById('mini-map-count');
+            const all = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
+            if (count) count.textContent = all + (all === 1 ? ' STOP' : ' STOPS');
+            // Which stops are new since last time (not on first draw or a driver switch with many at once)
+            const now = {};
+            ids.forEach(id => { now[id] = true; });
+            if (miniKnownIds) {
+                const fresh = ids.filter(id => !miniKnownIds[id] && Date.now() - (Number(jobs[id].timestamp) || 0) < 60000);
+                if (fresh.length > 0 && fresh.length <= 3) {
+                    miniNewIds = {};
+                    fresh.forEach(id => { miniNewIds[id] = true; });
+                    clearTimeout(miniNewTimer);
+                    miniNewTimer = setTimeout(() => { miniNewIds = {}; drawMiniDots(); }, 2200);
+                } else if (fresh.length > 3) miniNewIds = {};
+            }
+            miniKnownIds = now;
+            Object.keys(miniNewIds).forEach(id => { if (!now[id]) delete miniNewIds[id]; });
+            if (!miniMap) return;
+            if (ids.length === 0) {
+                miniMap.setZoom(11);
+                miniMap.panTo(shopPoint());
+            } else if (ids.length === 1) {
+                miniMap.setZoom(MINI_MAX_ZOOM);
+                miniMap.panTo({ lat: jobs[ids[0]].lat, lng: jobs[ids[0]].lng });
+            } else {
+                const b = new google.maps.LatLngBounds();
+                ids.forEach(id => b.extend({ lat: jobs[id].lat, lng: jobs[id].lng }));
+                // Room on the right for the floating buttons, and a little all round
+                miniMap.fitBounds(b, { top: 34, bottom: 22, left: 26, right: 84 });
+                google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
+            }
+            drawMiniDots();
+        }
+        function openMiniMapBig() {
+            if (typeof map === 'undefined' || !map) return;
+            openMap(true);
         }
 
         // ---------- ETA ON-DEMAND CALCULATION ----------
@@ -6974,7 +7097,8 @@
             catch (e) { return normalizeSettings(null); }
         })();
         applyFormScale(appSettings.formScale);
-        applyStopPanelCollapsed(appSettings.addPanelCollapsed);
+        // ADD TO ROUTE always starts folded (most stops come from the mic); tap it to open the form
+        applyStopPanelCollapsed(true);
         setupFormResize();
         setupDriverBarNoMenu();
         function persistSettingsCache() {
@@ -6984,7 +7108,7 @@
             const before = appSettings;
             appSettings = normalizeSettings(raw);
             if (!formScaleDragging) applyFormScale(appSettings.formScale);
-            applyStopPanelCollapsed(appSettings.addPanelCollapsed);
+            if (before.addPanelCollapsed !== appSettings.addPanelCollapsed) applyStopPanelCollapsed(appSettings.addPanelCollapsed);
             if (appSettings.theme && appSettings.theme !== (document.body.classList.contains('light-mode') ? 'light' : 'dark')) applyTheme(appSettings.theme);
             const shopMoved = JSON.stringify(before.shop) !== JSON.stringify(appSettings.shop);
             if (shopMoved) onShopSettingsChanged();
