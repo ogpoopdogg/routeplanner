@@ -3429,6 +3429,7 @@
         // floating buttons. The stop just added pulses yellow with its name for 2.2 s. Tap = the old Map
         // button: makes the route (or shows it once made).
         let miniMap = null, miniOverlay = null, miniKnownIds = null, miniNewIds = {}, miniNewTimer = null;
+        const miniGeocoding = {}; // stops being looked up (or that failed), so each is asked for only once
         const MINI_MAX_ZOOM = 15;
         function initMiniMap() {
             const el = document.getElementById('mini-map');
@@ -3477,6 +3478,16 @@
             });
         }
         function updateMiniMap() {
+            // Stops without a spot yet (before the route is made they're only looked up when the big map
+            // opens): look them up now, so each one lands on the mini map as soon as it's added.
+            if (window.google && google.maps && google.maps.Geocoder) {
+                Object.keys(jobs).forEach(id => {
+                    const j = jobs[id];
+                    if (!j || j.status !== 'pending_pickup' || (j.lat && j.lng) || miniGeocoding[id] || !j.pickup_location) return;
+                    miniGeocoding[id] = true;
+                    geocodeJob(id).then(() => updateMiniMap()).catch(err => console.warn('Mini map:', err));
+                });
+            }
             const ids = miniStops();
             const count = document.getElementById('mini-map-count');
             const all = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
