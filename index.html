@@ -511,8 +511,15 @@
         /* Save / Delete / Clear / List / Share: same 56px size as the others, icon only, 10px apart. Save (solid blue) is in the bottom-right corner, Delete (solid orange) above it */
         .fab.fab-sm { width: 56px; height: 56px; right: 16px; border-radius: 18px; }
         .fab.fab-sm svg { width: 24px; height: 24px; }
-        #save-btn-float { bottom: 16px; color: #fff; background: #2563eb; border-color: #1d4ed8; animation-delay: .35s; }
-        #delete-btn-float { bottom: 82px; color: #fff; background: #ea580c; border-color: #c2410c; animation-delay: .4s; }
+        /* Save and Delete: smaller (44px) and dimmer than the rest so they're harder to hit by accident;
+           same centre line as the stack. The mic is the biggest (68px). */
+        #save-btn-float, #delete-btn-float { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
+        #save-btn-float svg, #delete-btn-float svg { width: 19px; height: 19px; }
+        #save-btn-float { bottom: 16px; color: #93c5fd; background: rgba(37,99,235,0.22); border-color: rgba(59,130,246,0.4); animation-delay: .35s; }
+        #delete-btn-float { bottom: 72px; color: #fdba74; background: rgba(234,88,12,0.2); border-color: rgba(234,88,12,0.4); animation-delay: .4s; }
+        #mic-btn-bottom { width: 68px; height: 68px; right: 10px; bottom: 134px; border-radius: 21px; }
+        #mic-btn-bottom svg { width: 30px; height: 30px; }
+        #mic-btn-bottom.is-listening::before, #mic-btn-bottom.is-listening::after { border-radius: 25px; }
         #clear-btn-float { bottom: 214px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
         #map-fab { bottom: 346px; overflow: hidden; animation-delay: .5s; background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #1e3a5f, #0f2a20); }
         #map-fab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
@@ -521,8 +528,8 @@
         /* Stops waiting for a route: glows like the mic until the route is made */
         #map-fab.is-glowing { border: 2px solid #3b82f6; box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 0 3px rgba(59,130,246,0.18), 0 0 18px -4px rgba(59,130,246,0.6); }
         body.light-mode #map-fab.is-glowing { border-color: #2563eb; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 0 3px rgba(37,99,235,0.15); }
-        body.light-mode #save-btn-float { color: #fff; background: #2563eb; border-color: #1d4ed8; }
-        body.light-mode #delete-btn-float { color: #fff; background: #ea580c; border-color: #c2410c; }
+        body.light-mode #save-btn-float { color: #1d4ed8; background: rgba(37,99,235,0.1); border-color: rgba(37,99,235,0.3); }
+        body.light-mode #delete-btn-float { color: #c2410c; background: rgba(234,88,12,0.1); border-color: rgba(234,88,12,0.3); }
         body.light-mode #clear-btn-float { color: #b91c1c; }
         #install-btn {
             display: none; position: fixed; right: 16px; bottom: 15px; z-index: 1002; min-height: 46px; padding: 12px 18px; border-radius: 14px; cursor: pointer;
@@ -905,7 +912,7 @@
         #app-toast.is-visible { display: block; animation: drop-in .25s var(--ease); }
         /* Undo after adding a stop: a small button beside the mic for 2.5 s, a thin bar runs down */
         #undo-add {
-            position: fixed; right: 82px; bottom: 154px; z-index: 1002; display: none; align-items: center; gap: 6px;
+            position: fixed; right: 88px; bottom: 146px; z-index: 1002; display: none; align-items: center; gap: 6px;
             height: 44px; padding: 0 14px 0 11px; overflow: hidden; cursor: pointer;
             font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text);
             background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass); border: 1px solid var(--border-strong); border-radius: 14px;
@@ -982,20 +989,26 @@
         @media (max-height: 700px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 50px; height: 50px; right: 19px; border-radius: 16px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 22px; height: 22px; }
-            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 68px; } #mic-btn-bottom { bottom: 124px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #driver-pick { bottom: 292px; }
-            #undo-add { bottom: 127px; right: 79px; }
+            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 62px; } #mic-btn-bottom { bottom: 112px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #driver-pick { bottom: 292px; }
+            #save-btn-float, #delete-btn-float { width: 40px; height: 40px; right: 24px; border-radius: 13px; } #save-btn-float svg, #delete-btn-float svg { width: 18px; height: 18px; }
+            #mic-btn-bottom { width: 60px; height: 60px; right: 14px; border-radius: 19px; } #mic-btn-bottom svg { width: 27px; height: 27px; }
+            #undo-add { bottom: 120px; right: 80px; }
         }
         @media (max-height: 625px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 20px; height: 20px; }
-            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 59px; } #mic-btn-bottom { bottom: 108px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #driver-pick { bottom: 255px; }
-            #undo-add { bottom: 108px; right: 76px; }
+            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 54px; } #mic-btn-bottom { bottom: 98px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #driver-pick { bottom: 255px; }
+            #save-btn-float, #delete-btn-float { width: 36px; height: 36px; right: 26px; border-radius: 12px; } #save-btn-float svg, #delete-btn-float svg { width: 16px; height: 16px; }
+            #mic-btn-bottom { width: 54px; height: 54px; right: 17px; border-radius: 17px; } #mic-btn-bottom svg { width: 24px; height: 24px; }
+            #undo-add { bottom: 103px; right: 77px; }
         }
         @media (max-height: 575px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 40px; height: 40px; right: 24px; border-radius: 13px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 18px; height: 18px; }
-            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 52px; } #mic-btn-bottom { bottom: 96px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #driver-pick { bottom: 228px; }
-            #undo-add { bottom: 94px; right: 74px; }
+            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 46px; } #mic-btn-bottom { bottom: 85px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #driver-pick { bottom: 228px; }
+            #save-btn-float, #delete-btn-float { width: 32px; height: 32px; right: 28px; border-radius: 11px; } #save-btn-float svg, #delete-btn-float svg { width: 15px; height: 15px; }
+            #mic-btn-bottom { width: 48px; height: 48px; right: 20px; border-radius: 15px; } #mic-btn-bottom svg { width: 22px; height: 22px; }
+            #undo-add { bottom: 87px; right: 74px; }
         }
         /* After a route is made and numbered the List button pulses and glows until it's tapped once */
         #list-btn.list-glow { color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 18px -2px rgba(245,197,24,0.85); }
@@ -1012,14 +1025,12 @@
         #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
             letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
         body.light-mode #mini-map-wrap .mm-badge { background: rgba(255,255,255,0.9); color: #111; }
-        /* Every stop: bright neon green that flashes to white and grows, with two sonar rings shooting out (Justin's pick, options 2+8) */
-        .mm-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #39ff6a; border: 2.5px solid #fff; box-shadow: 0 0 8px 2px #39ff6a;
-            animation: mm-dot-flash 1s ease-in-out infinite; }
-        .mm-dot::before, .mm-dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #39ff6a; pointer-events: none; animation: mm-dot-ring 1s ease-out infinite; }
-        .mm-dot::after { animation-delay: -.5s; }
-        @keyframes mm-dot-flash { 0%, 100% { background: #39ff6a; transform: scale(1); box-shadow: 0 0 8px 2px #39ff6a; } 50% { background: #fff; transform: scale(1.5); box-shadow: 0 0 18px 7px #39ff6a; } }
-        @keyframes mm-dot-ring { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(3.4); opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { .mm-dot, .mm-dot::before, .mm-dot::after { animation: none; } }
+        /* Every stop: a steady neon green dot with one soft, slow radar ring every 2 s (no flashing or
+           growing; Justin found the old flash + double rings distracting) */
+        .mm-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #39ff6a; border: 2.5px solid #fff; box-shadow: 0 0 6px 1px rgba(57,255,106,0.6); }
+        .mm-dot::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid rgba(57,255,106,0.55); pointer-events: none; opacity: 0; animation: mm-dot-ring 2s ease-out infinite; }
+        @keyframes mm-dot-ring { 0% { transform: scale(.9); opacity: .55; } 100% { transform: scale(3); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .mm-dot::before { animation: none; } }
         /* The stop just added: yellow, pulses, with its name beside it for a couple of seconds */
         .mm-dot.is-new { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; z-index: 3; animation: mm-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
         .mm-dot.is-new::before, .mm-dot.is-new::after { content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
@@ -1718,7 +1729,7 @@
         <span id="driver-pick-meta" class="driver-pick-meta"></span>
     </button>
     <!-- Save and Delete: alone in the bottom-right corner -->
-    <button id="save-btn-float" class="fab fab-sm" onclick="saveThenNextDriver()" aria-label="Save. Hold to save without picking the next driver" title="Tap: save, then pick the next driver. Hold: just save."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
+    <button id="save-btn-float" class="fab fab-sm" onclick="saveCurrentRoute()" aria-label="Save" title="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button>
     <button id="delete-btn-float" class="fab fab-sm" onclick="openDeleteRoutesModal()" aria-label="Delete saved routes" title="Delete saved routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
 
     <!-- List Button (below Share Button) -->
@@ -7559,28 +7570,6 @@
         }
         window.addEventListener('resize', fitHdrDriverName);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHdrDriverName);
-        // Save button tap (and the mic's "save"): save, then open the driver list to pick the next
-        // driver. Only when the list was cleared by the save, it landed within 6 s, and nothing else
-        // has been opened meanwhile. Holding Save just saves (no driver list).
-        async function saveThenNextDriver() {
-            const started = Date.now();
-            const ok = await saveCurrentRoute();
-            if (ok !== true || Date.now() - started > 6000) return;
-            const left = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
-            const sheet = document.getElementById('driver-sheet');
-            if (left === 0 && sheet && !sheet.classList.contains('is-open') && getComputedStyle(document.getElementById('map-modal')).display === 'none') openDriverSheet();
-        }
-        (function () {
-            const btn = document.getElementById('save-btn-float');
-            if (!btn) return;
-            let holdTimer = null, held = false;
-            const cancel = () => { clearTimeout(holdTimer); holdTimer = null; };
-            btn.addEventListener('pointerdown', () => { held = false; cancel(); holdTimer = setTimeout(() => { holdTimer = null; held = true; if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} } saveCurrentRoute(); }, 600); });
-            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancel));
-            // The hold isn't also a tap (the driver list doesn't open)
-            btn.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-            btn.addEventListener('contextmenu', e => e.preventDefault());
-        })();
         // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
         // this phone, so tapping them again brings it back. Nothing is sent or deleted.
         function clearPickedDriver() {
@@ -7602,11 +7591,11 @@
             btn.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
             btn.addEventListener('contextmenu', e => e.preventDefault());
         })();
-        // Bigger invisible tap zones for the right-hand buttons: a tap that just misses one (up to
+        // Bigger invisible tap zones for the right-hand buttons (not Save or Delete, so they're hard to hit by accident): a tap that just misses one (up to
         // 14px to its left, 4px above or below) still counts. Only on empty space or a stop row, never
         // on another button or box, and only when the button itself is showing on top.
         (function () {
-            const ids = ['save-btn-float', 'delete-btn-float', 'mic-btn-bottom', 'clear-btn-float', 'list-btn', 'driver-pick'];
+            const ids = ['mic-btn-bottom', 'clear-btn-float', 'list-btn', 'driver-pick'];
             document.addEventListener('click', e => {
                 if (!e.isTrusted || e.target.closest('button, a, input, select, textarea, label, [contenteditable], [onclick], .drag-grip, .fab, .driver-pick')) return;
                 for (const id of ids) {
@@ -8000,7 +7989,7 @@
                 try { rec.abort(); } catch (e) {}
                 if (!text) { showToast("Didn't hear a name. Tap the mic and try again.", true); return; }
                 if (isAutoOptimizeCommand(text)) { voiceAutoOptimize(); return; }
-                if (isSaveCommand(text)) { saveThenNextDriver(); return; }
+                if (isSaveCommand(text)) { saveCurrentRoute(); return; }
                 const saidDriver = driverFromVoice(text);
                 if (saidDriver) { pickDriverFromSheet(saidDriver); return; }
                 if (/^(?:driver|drive|diver|pick)\b/.test(normName(text)) && !customerIndex().exact[normName(text)]) { showToast(`No driver called "${String(text).replace(/^\S+\s*/, '')}". Check the names in Settings.`, true); return; }
