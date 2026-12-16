@@ -512,15 +512,15 @@
         .fab.fab-sm { width: 56px; height: 56px; right: 16px; border-radius: 18px; }
         .fab.fab-sm svg { width: 24px; height: 24px; }
         /* Save and Delete: smaller (44px) and dimmer than the rest so they're harder to hit by accident;
-           same centre line as the stack, close together at the bottom with a gap above Delete. The mic is the biggest (68px). */
+           same centre line as the stack, close together at the bottom; the rest of the stack starts one button-height higher. The mic is the biggest (68px). */
         #save-btn-float, #delete-btn-float { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
         #save-btn-float svg, #delete-btn-float svg { width: 19px; height: 19px; }
         #save-btn-float { bottom: 16px; color: #93c5fd; background: rgba(37,99,235,0.22); border-color: rgba(59,130,246,0.4); animation-delay: .35s; }
         #delete-btn-float { bottom: 66px; color: #fdba74; background: rgba(234,88,12,0.2); border-color: rgba(234,88,12,0.4); animation-delay: .4s; }
-        #mic-btn-bottom { width: 68px; height: 68px; right: 10px; bottom: 134px; border-radius: 21px; }
+        #mic-btn-bottom { width: 68px; height: 68px; right: 10px; bottom: 190px; border-radius: 21px; }
         #mic-btn-bottom svg { width: 30px; height: 30px; }
         #mic-btn-bottom.is-listening::before, #mic-btn-bottom.is-listening::after { border-radius: 25px; }
-        #clear-btn-float { bottom: 214px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
+        #clear-btn-float { bottom: 270px; color: #f87171; border-color: rgba(239,68,68,0.55); animation-delay: .45s; }
         #map-fab { bottom: 346px; overflow: hidden; animation-delay: .5s; background: url('//mt.google.com/vt/lyrs=m&x=235&y=348&z=10') center/cover, linear-gradient(135deg, #1e3a5f, #0f2a20); }
         #map-fab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
         #map-fab svg { position: relative; z-index: 1; color: #fff; stroke: #fff !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.7)); }
@@ -912,7 +912,7 @@
         #app-toast.is-visible { display: block; animation: drop-in .25s var(--ease); }
         /* Undo after adding a stop: a small button beside the mic for 2.5 s, a thin bar runs down */
         #undo-add {
-            position: fixed; right: 88px; bottom: 146px; z-index: 1002; display: none; align-items: center; gap: 6px;
+            position: fixed; right: 88px; bottom: 202px; z-index: 1002; display: none; align-items: center; gap: 6px;
             height: 44px; padding: 0 14px 0 11px; overflow: hidden; cursor: pointer;
             font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text);
             background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass); border: 1px solid var(--border-strong); border-radius: 14px;
@@ -933,7 +933,7 @@
         /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
         /* Pick driver: floating button on top of the right-hand stack, above Map (outside the header: its backdrop-filter breaks position:fixed) */
         .driver-pick {
-            position: fixed; right: 16px; bottom: 346px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+            position: fixed; right: 16px; bottom: 402px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
             padding: 0; border-radius: 18px; cursor: pointer; font-family: inherit;
             color: var(--accent-ink); background: linear-gradient(180deg, #fff27a, #ffe03a 60%, #ffcf1a); border: 1px solid rgba(170,125,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s var(--spring);
@@ -983,32 +983,32 @@
         /* Share sits in the top bar, just left of Teach the mic; the loading list floats in the stack */
         .hdr-right { display: flex; align-items: center; gap: 6px; flex: none; }
         .hdr-share { color: var(--text); border: 1px solid var(--border-strong); }
-        #list-btn { bottom: 280px; animation-delay: .4s; }
+        #list-btn { bottom: 336px; animation-delay: .4s; }
         /* Short screens: the right-hand stack gets a bit smaller and closer together, so the top
            (Pick driver) never covers ADD TO ROUTE. Same order; taller phones are unchanged. */
         @media (max-height: 700px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 50px; height: 50px; right: 19px; border-radius: 16px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 22px; height: 22px; }
-            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 57px; } #mic-btn-bottom { bottom: 112px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #driver-pick { bottom: 292px; }
+            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 57px; } #mic-btn-bottom { bottom: 162px; } #clear-btn-float { bottom: 230px; } #list-btn { bottom: 286px; } #driver-pick { bottom: 342px; }
             #save-btn-float, #delete-btn-float { width: 40px; height: 40px; right: 24px; border-radius: 13px; } #save-btn-float svg, #delete-btn-float svg { width: 18px; height: 18px; }
             #mic-btn-bottom { width: 60px; height: 60px; right: 14px; border-radius: 19px; } #mic-btn-bottom svg { width: 27px; height: 27px; }
-            #undo-add { bottom: 120px; right: 80px; }
+            #undo-add { bottom: 170px; right: 80px; }
         }
         @media (max-height: 625px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 20px; height: 20px; }
-            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 50px; } #mic-btn-bottom { bottom: 98px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #driver-pick { bottom: 255px; }
+            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 50px; } #mic-btn-bottom { bottom: 142px; } #clear-btn-float { bottom: 201px; } #list-btn { bottom: 250px; } #driver-pick { bottom: 299px; }
             #save-btn-float, #delete-btn-float { width: 36px; height: 36px; right: 26px; border-radius: 12px; } #save-btn-float svg, #delete-btn-float svg { width: 16px; height: 16px; }
             #mic-btn-bottom { width: 54px; height: 54px; right: 17px; border-radius: 17px; } #mic-btn-bottom svg { width: 24px; height: 24px; }
-            #undo-add { bottom: 103px; right: 77px; }
+            #undo-add { bottom: 147px; right: 77px; }
         }
         @media (max-height: 575px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 40px; height: 40px; right: 24px; border-radius: 13px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 18px; height: 18px; }
-            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 43px; } #mic-btn-bottom { bottom: 85px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #driver-pick { bottom: 228px; }
+            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 43px; } #mic-btn-bottom { bottom: 125px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 224px; } #driver-pick { bottom: 268px; }
             #save-btn-float, #delete-btn-float { width: 32px; height: 32px; right: 28px; border-radius: 11px; } #save-btn-float svg, #delete-btn-float svg { width: 15px; height: 15px; }
             #mic-btn-bottom { width: 48px; height: 48px; right: 20px; border-radius: 15px; } #mic-btn-bottom svg { width: 22px; height: 22px; }
-            #undo-add { bottom: 87px; right: 74px; }
+            #undo-add { bottom: 127px; right: 74px; }
         }
         /* After a route is made and numbered the List button pulses and glows until it's tapped once */
         #list-btn.list-glow { color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 16px 34px -12px rgba(0,0,0,0.75), 0 0 18px -2px rgba(245,197,24,0.85); }
