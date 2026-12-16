@@ -1012,7 +1012,14 @@
         #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
             letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
         body.light-mode #mini-map-wrap .mm-badge { background: rgba(255,255,255,0.9); color: #111; }
-        .mm-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #22c55e; border: 2.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+        /* Every stop: bright neon green that flashes to white and grows, with two sonar rings shooting out (Justin's pick, options 2+8) */
+        .mm-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #39ff6a; border: 2.5px solid #fff; box-shadow: 0 0 8px 2px #39ff6a;
+            animation: mm-dot-flash 1s ease-in-out infinite; }
+        .mm-dot::before, .mm-dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #39ff6a; pointer-events: none; animation: mm-dot-ring 1s ease-out infinite; }
+        .mm-dot::after { animation-delay: -.5s; }
+        @keyframes mm-dot-flash { 0%, 100% { background: #39ff6a; transform: scale(1); box-shadow: 0 0 8px 2px #39ff6a; } 50% { background: #fff; transform: scale(1.5); box-shadow: 0 0 18px 7px #39ff6a; } }
+        @keyframes mm-dot-ring { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(3.4); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .mm-dot, .mm-dot::before, .mm-dot::after { animation: none; } }
         /* The stop just added: yellow, pulses, with its name beside it for a couple of seconds */
         .mm-dot.is-new { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #f5c518; z-index: 3; animation: mm-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
         .mm-dot.is-new::before, .mm-dot.is-new::after { content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
@@ -3516,7 +3523,7 @@
                 const b = new google.maps.LatLngBounds();
                 ids.forEach(id => b.extend({ lat: jobs[id].lat, lng: jobs[id].lng }));
                 // Room on the right for the floating buttons, and a little all round
-                miniMap.fitBounds(b, { top: 34, bottom: 22, left: 26, right: 84 });
+                miniMap.fitBounds(b, { top: 44, bottom: 34, left: 34, right: 84 }); // room for the pulsing rings
                 google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
             }
             drawMiniDots();
