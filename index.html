@@ -1024,10 +1024,10 @@
         body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
         body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
         /* ---------- MINI MAP (preview of the stops, under ADD TO ROUTE) ---------- */
-        /* A third of the screen tall, and it stops short of the floating buttons on the right so they never cover it */
-        #mini-map-wrap { position: relative; height: 33vh; margin: 10px 80px 4px 12px; border-radius: 16px; overflow: hidden; cursor: pointer;
+        #mini-map-wrap { position: relative; height: 190px; margin: 10px 12px 4px; border-radius: 16px; overflow: hidden; cursor: pointer;
             border: 1px solid var(--border-strong); background: #1a2130; box-shadow: 0 10px 24px -14px rgba(0,0,0,0.6); }
         body.light-mode #mini-map-wrap { background: #eef1f5; }
+        @media (max-height: 700px) { #mini-map-wrap { height: 150px; } }
         #mini-map { position: absolute; inset: 0; pointer-events: none; }
         #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
             letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
@@ -3646,7 +3646,7 @@
                 const b = new google.maps.LatLngBounds();
                 ids.forEach(id => b.extend({ lat: jobs[id].lat, lng: jobs[id].lng }));
                 // Room on the right for the floating buttons, and a little all round
-                miniMap.fitBounds(b, { top: 44, bottom: 34, left: 34, right: 34 }); // room for the pulsing rings
+                miniMap.fitBounds(b, { top: 44, bottom: 34, left: 34, right: 84 }); // room for the pulsing rings
                 google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
             }
             drawMiniDots();
@@ -7245,6 +7245,7 @@
             const panel = document.getElementById('stop-panel');
             if (!panel) return;
             panel.classList.toggle('collapsed', !!collapsed);
+            if (collapsed && typeof placeFabStack === 'function') placeFabStack();
             const btn = document.getElementById('stop-panel-toggle');
             if (btn) btn.setAttribute('aria-label', collapsed ? 'Expand' : 'Collapse');
         }
@@ -7684,6 +7685,41 @@
             }
         }
         window.addEventListener('resize', fitHdrDriverName);
+
+        // The floating stack starts right under the mini map: the driver button's top sits just below the
+        // map's bottom edge (page at the top, ADD TO ROUTE folded), then List, Clear and the mic under it.
+        // If there isn't room above Delete, the gaps between them shrink, and only then does it creep up.
+        function placeFabStack() {
+            const wrap = document.getElementById('mini-map-wrap'), panel = document.getElementById('stop-panel');
+            const ids = ['driver-pick', 'list-btn', 'clear-btn-float', 'mic-btn-bottom'];
+            const els = ids.map(id => document.getElementById(id));
+            const undo = document.getElementById('undo-add'), del = document.getElementById('delete-btn-float');
+            if (!wrap || !del || els.some(e => !e) || (panel && !panel.classList.contains('collapsed'))) return;
+            // Start from the sizes and spacing in the style sheet
+            els.concat(undo ? [undo] : []).forEach(e => { e.style.top = ''; e.style.bottom = ''; });
+            const H = window.innerHeight, cs = e => getComputedStyle(e);
+            const bottoms = els.map(e => parseFloat(cs(e).bottom)), heights = els.map(e => e.offsetHeight);
+            const undoOff = undo ? parseFloat(cs(undo).bottom) - bottoms[3] : 0;
+            const gaps = [0, 1, 2].map(i => Math.max(0, (bottoms[i] - bottoms[i + 1] - heights[i + 1])));
+            const start = wrap.getBoundingClientRect().bottom + window.scrollY + 8;
+            let limit = H - parseFloat(cs(del).bottom) - del.offsetHeight - 24; // keep 24px clear above Delete
+            const total = heights.reduce((a, b) => a + b, 0);
+            const g = gaps.reduce((a, b) => a + b, 0);
+            let k = 1;
+            if (g > 0 && start + total + g > limit) {
+                const kMin = Math.min(1, 4 / Math.max(1, Math.min(...gaps))); // never closer than 4px
+                if (start + total + g * kMin > limit) limit += 12; // very short screen: 12px above Delete is enough
+                k = Math.max(kMin, (limit - start - total) / g);
+            }
+            let top = Math.min(start, limit - total - g * k);
+            els.forEach((e, i) => {
+                e.style.top = top + 'px'; e.style.bottom = 'auto';
+                top += heights[i] + (i < 3 ? gaps[i] * k : 0);
+            });
+            if (undo) undo.style.bottom = (H - top + undoOff) + 'px';
+        }
+        window.addEventListener('resize', placeFabStack);
+        window.addEventListener('load', placeFabStack);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHdrDriverName);
         // Hold the driver button: no driver picked, the screen goes blank. Their list stays kept on
         // this phone, so tapping them again brings it back. Nothing is sent or deleted.
