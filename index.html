@@ -1024,10 +1024,10 @@
         body.light-mode #list-btn.list-glow { color: #a16207; border-color: #eab308; box-shadow: 0 16px 34px -14px rgba(15,23,42,0.35), 0 0 16px -2px rgba(234,179,8,0.8); }
         body.light-mode #list-btn.list-glow::after { border-color: #eab308; }
         /* ---------- MINI MAP (preview of the stops, under ADD TO ROUTE) ---------- */
-        #mini-map-wrap { position: relative; height: 190px; margin: 10px 12px 4px; border-radius: 16px; overflow: hidden; cursor: pointer;
+        /* A third of the screen tall, and it stops short of the floating buttons on the right so they never cover it */
+        #mini-map-wrap { position: relative; height: 33vh; margin: 10px 80px 4px 12px; border-radius: 16px; overflow: hidden; cursor: pointer;
             border: 1px solid var(--border-strong); background: #1a2130; box-shadow: 0 10px 24px -14px rgba(0,0,0,0.6); }
         body.light-mode #mini-map-wrap { background: #eef1f5; }
-        @media (max-height: 700px) { #mini-map-wrap { height: 150px; } }
         #mini-map { position: absolute; inset: 0; pointer-events: none; }
         #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
             letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
@@ -2903,7 +2903,13 @@
         function showAddBurst(item) {
             item.classList.add('pop');
             const r = item.getBoundingClientRect();
-            if (r.top < 70 || r.bottom > window.innerHeight) item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (r.top < 70 || r.bottom > window.innerHeight) {
+                // Bring the page back so the mini map and the new stop (top of the list, right under it) both show
+                const wrap = document.getElementById('mini-map-wrap'), hdr = document.querySelector('header');
+                const shift = wrap && hdr ? wrap.getBoundingClientRect().top - hdr.getBoundingClientRect().bottom - 6 : null;
+                if (shift !== null && r.bottom - shift <= window.innerHeight) window.scrollBy({ top: shift, behavior: 'smooth' });
+                else item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
             const box = item.getBoundingClientRect();
             const size = Math.max(window.innerWidth, window.innerHeight) * 1.3;
             ['', ' ring'].forEach(extra => {
@@ -3640,7 +3646,7 @@
                 const b = new google.maps.LatLngBounds();
                 ids.forEach(id => b.extend({ lat: jobs[id].lat, lng: jobs[id].lng }));
                 // Room on the right for the floating buttons, and a little all round
-                miniMap.fitBounds(b, { top: 44, bottom: 34, left: 34, right: 84 }); // room for the pulsing rings
+                miniMap.fitBounds(b, { top: 44, bottom: 34, left: 34, right: 34 }); // room for the pulsing rings
                 google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
             }
             drawMiniDots();
