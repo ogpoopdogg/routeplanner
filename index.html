@@ -926,7 +926,7 @@
         /* Top bar: Settings on the left, pink Teach the mic in the far right corner (thumb reach) */
         /* Pick driver: floating button on top of the right-hand stack, above Map (outside the header: its backdrop-filter breaks position:fixed) */
         .driver-pick {
-            position: fixed; right: 16px; bottom: 412px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+            position: fixed; right: 16px; bottom: 346px; z-index: 1001; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
             padding: 0; border-radius: 18px; cursor: pointer; font-family: inherit;
             color: var(--accent-ink); background: linear-gradient(180deg, #fff27a, #ffe03a 60%, #ffcf1a); border: 1px solid rgba(170,125,0,0.7);
             box-shadow: 0 6px 16px -8px rgba(245,197,24,0.8); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s var(--spring);
@@ -982,19 +982,19 @@
         @media (max-height: 700px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 50px; height: 50px; right: 19px; border-radius: 16px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 22px; height: 22px; }
-            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 68px; } #mic-btn-bottom { bottom: 124px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #map-fab { bottom: 292px; } #driver-pick { bottom: 348px; }
+            #save-btn-float { bottom: 12px; } #delete-btn-float { bottom: 68px; } #mic-btn-bottom { bottom: 124px; } #clear-btn-float { bottom: 180px; } #list-btn { bottom: 236px; } #driver-pick { bottom: 292px; }
             #undo-add { bottom: 127px; right: 79px; }
         }
         @media (max-height: 625px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 44px; height: 44px; right: 22px; border-radius: 14px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 20px; height: 20px; }
-            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 59px; } #mic-btn-bottom { bottom: 108px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #map-fab { bottom: 255px; } #driver-pick { bottom: 304px; }
+            #save-btn-float { bottom: 10px; } #delete-btn-float { bottom: 59px; } #mic-btn-bottom { bottom: 108px; } #clear-btn-float { bottom: 157px; } #list-btn { bottom: 206px; } #driver-pick { bottom: 255px; }
             #undo-add { bottom: 108px; right: 76px; }
         }
         @media (max-height: 575px) {
             #save-btn-float, #delete-btn-float, #mic-btn-bottom, #clear-btn-float, #list-btn, #map-fab, #driver-pick { width: 40px; height: 40px; right: 24px; border-radius: 13px; }
             #save-btn-float svg, #delete-btn-float svg, #mic-btn-bottom svg, #clear-btn-float svg, #list-btn svg, #map-fab svg { width: 18px; height: 18px; }
-            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 52px; } #mic-btn-bottom { bottom: 96px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #map-fab { bottom: 228px; } #driver-pick { bottom: 272px; }
+            #save-btn-float { bottom: 8px; } #delete-btn-float { bottom: 52px; } #mic-btn-bottom { bottom: 96px; } #clear-btn-float { bottom: 140px; } #list-btn { bottom: 184px; } #driver-pick { bottom: 228px; }
             #undo-add { bottom: 94px; right: 74px; }
         }
         /* After a route is made and numbered the List button pulses and glows until it's tapped once */
@@ -1361,7 +1361,7 @@
         </div>
 
         <!-- Mini map: a preview of every stop on the list (tap it for the big map) -->
-        <div id="mini-map-wrap" onclick="openMiniMapBig()" role="button" aria-label="Map preview of the stops. Tap to open the map">
+        <div id="mini-map-wrap" onclick="makeRouteFromMain()" role="button" aria-label="Map. Tap to make the route">
             <div id="mini-map"></div>
             <div id="mini-map-count" class="mm-badge"></div>
         </div>
@@ -1703,7 +1703,6 @@
     <button id="list-btn" class="fab fab-sm" onclick="openContactListModal()" aria-label="Loading list" title="Loading list">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h6"/></svg>
         </button>
-    <button id="map-fab" class="fab" onclick="makeRouteFromMain()" aria-label="Map. Tap to make the route" title="Map: tap to make the route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
     <button id="clear-btn-float" class="fab fab-sm" onclick="clearAllJobs()" aria-label="Clear the list" title="Clear the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <!-- Whose route this is: tap to pick another driver. On top of the stack, above Map; the ring shows their save status -->
     <button type="button" id="driver-pick" class="driver-pick status-none" onclick="openDriverSheet()" aria-haspopup="dialog" title="Pick the driver">
@@ -3427,7 +3426,8 @@
         // ---------- MINI MAP ----------
         // A small, still preview of every stop on the list: green dots, no numbers. It zooms to fit all
         // the stops (not closer than street level for one stop), leaving room on the right for the
-        // floating buttons. The stop just added pulses yellow with its name for 2.2 s. Tap = big map.
+        // floating buttons. The stop just added pulses yellow with its name for 2.2 s. Tap = the old Map
+        // button: makes the route (or shows it once made).
         let miniMap = null, miniOverlay = null, miniKnownIds = null, miniNewIds = {}, miniNewTimer = null;
         const MINI_MAX_ZOOM = 15;
         function initMiniMap() {
@@ -3510,10 +3510,6 @@
                 google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
             }
             drawMiniDots();
-        }
-        function openMiniMapBig() {
-            if (typeof map === 'undefined' || !map) return;
-            openMap(true);
         }
 
         // ---------- ETA ON-DEMAND CALCULATION ----------
@@ -5113,11 +5109,7 @@
         }
 
         function updateMakeRouteButton() {
-            const btn = document.getElementById('map-fab');
-            if (!btn) return;
-            const count = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
-            const made = routeState.isFinalized && routeState.order.length > 0;
-            btn.classList.toggle('is-glowing', count > 0 && !made);
+            // The Map button is gone (tap the mini map instead) and the mini map doesn't glow (Justin's choice)
             refreshListGlow();
         }
         function updateCreateRouteButton() {
@@ -7533,7 +7525,7 @@
         // 14px to its left, 4px above or below) still counts. Only on empty space or a stop row, never
         // on another button or box, and only when the button itself is showing on top.
         (function () {
-            const ids = ['save-btn-float', 'delete-btn-float', 'mic-btn-bottom', 'clear-btn-float', 'list-btn', 'map-fab', 'driver-pick'];
+            const ids = ['save-btn-float', 'delete-btn-float', 'mic-btn-bottom', 'clear-btn-float', 'list-btn', 'driver-pick'];
             document.addEventListener('click', e => {
                 if (!e.isTrusted || e.target.closest('button, a, input, select, textarea, label, [contenteditable], [onclick], .drag-grip, .fab, .driver-pick')) return;
                 for (const id of ids) {
