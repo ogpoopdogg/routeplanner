@@ -1154,6 +1154,31 @@
         .settings-add { display: flex; gap: 8px; }
         .settings-add input { flex: 1; min-width: 0; }
         .settings-add button { flex-shrink: 0; }
+        /* Past routes (Settings > Past routes): every saved route from route_history, by date */
+        .past-box { max-width: 560px; width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; }
+        .past-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .past-dates label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+        .past-box input, .past-box select { width: 100%; min-width: 0; padding: 10px 12px; font-size: 16px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r); font-family: inherit; }
+        .past-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+        .past-quick button { min-height: 36px; padding: 6px 12px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); background: var(--card-2); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+        .past-quick button:hover { border-color: var(--accent); }
+        .past-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .past-row > * { flex: 1; }
+        .past-status { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+        .past-status.is-error { color: var(--red); }
+        .past-day { margin: 14px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+        .past-route { margin: 0 0 8px; background: var(--card-2); border: 1px solid var(--border); border-radius: var(--r); }
+        .past-route-btn { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 10px 12px; cursor: pointer;
+            font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--r);
+            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; transition: background .15s; }
+        .past-route-btn:hover { background: rgba(245,197,24,0.08); }
+        .past-route-btn.is-holding { background: rgba(245,197,24,0.22); }
+        .past-route-btn .past-meta { font-weight: 500; font-size: 13px; color: var(--muted); white-space: nowrap; }
+        .past-stops { margin: 0; padding: 0 12px 10px 34px; }
+        .past-stops li { padding: 6px 0; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--card-text); }
+        .past-stops li.is-match { background: rgba(245,197,24,0.16); margin-left: -22px; padding-left: 22px; border-radius: 6px; }
+        .past-stops .past-name { font-weight: 700; color: var(--text); }
+        .past-stops .past-sub { display: block; color: var(--muted); font-size: 12.5px; }
         .driver-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
         .driver-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--border); }
         .driver-row label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; font-weight: 700; }
@@ -1623,6 +1648,11 @@
                 Teach the mic a customer's name
             </button>
             <div class="settings-section">
+                <h4>Past routes</h4>
+                <p class="settings-help">Look up any route that was saved, by date, driver or customer. Goes back to November 13, 2026, when Route Planner started keeping every save.</p>
+                <button type="button" class="dialog-btn ok" onclick="openPastRoutes()">Look up past routes</button>
+            </div>
+            <div class="settings-section">
                 <h4>Drivers</h4>
                 <p class="settings-help">Type each driver's sign-in name (the part of their email before @), so Route Helper finds their route. Ticked drivers show when you pick a driver.</p>
                 <div class="settings-add">
@@ -1674,6 +1704,37 @@
             <div class="dialog-actions">
                 <button type="button" class="dialog-btn ok" onclick="closeSettings()">Done</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Past routes: every save in developer/route_planner/route_history, picked by date (opened from Settings) -->
+    <div id="past-overlay" class="sheet-overlay" onpointerdown="pastDownOnBackdrop = (event.target === this)" onclick="if (event.target === this && pastDownOnBackdrop) closePastRoutes()">
+        <div class="dialog-panel past-box" role="dialog" aria-modal="true" aria-labelledby="past-title">
+            <div class="static-note-header">
+                <span id="past-title" class="customer-title">Past routes</span>
+                <button type="button" class="static-note-close" onclick="closePastRoutes()" aria-label="Close">✕</button>
+            </div>
+            <p class="settings-help">Pick the days the routes were saved. Routes are often made the night before, so include the day before the delivery day. Tap a route to see its list. Hold it to open it on the map, numbered.</p>
+            <div class="past-dates">
+                <label>From <input type="date" id="past-from"></label>
+                <label>To <input type="date" id="past-to"></label>
+            </div>
+            <div class="past-quick">
+                <button type="button" onclick="pastQuick(0)">Today</button>
+                <button type="button" onclick="pastQuick(1)">Yesterday</button>
+                <button type="button" onclick="pastQuick(7)">Last 7 days</button>
+                <button type="button" onclick="pastQuick(30)">Last 30 days</button>
+                <button type="button" onclick="pastQuick('all')">Everything</button>
+            </div>
+            <div class="past-row">
+                <select id="past-driver" aria-label="Driver"></select>
+            </div>
+            <div class="past-row">
+                <input type="search" id="past-search" placeholder="Customer or address (optional)" autocomplete="off" oninput="renderPastRoutes()" onkeydown="if (event.key === 'Enter') loadPastRoutes()">
+            </div>
+            <button type="button" class="dialog-btn ok" style="width:100%;" onclick="loadPastRoutes()">Show routes</button>
+            <div id="past-status" class="past-status" aria-live="polite"></div>
+            <div id="past-results"></div>
         </div>
     </div>
 
@@ -6132,15 +6193,16 @@
         }
         // Opens a driver's saved route (or unfinished list) as their list, asking first when that
         // would replace stops on this phone. Used by the hidden saved-route pills.
-        async function openSavedForDriver(key, isDraft) {
+        // custom: { what, load } to open something else as this driver's list (Past routes uses it)
+        async function openSavedForDriver(key, isDraft, custom) {
             // The route opens as this driver's list. Another driver's list on screen is kept on
             // this phone, so only this driver's own list can be replaced: ask first if it has stops.
-            const what = isDraft ? `unfinished list for "${key}"` : `route for "${key}"`;
-            const load = () => { if (isDraft) loadDraftRoute(key); else loadSavedRoute(key); };
+            const what = custom ? custom.what : isDraft ? `unfinished list for "${key}"` : `route for "${key}"`;
+            const load = custom ? custom.load : () => { if (isDraft) loadDraftRoute(key); else loadSavedRoute(key); };
             if (currentDriver && key !== currentDriver) {
                 const kept = readDriverLists()[key];
                 const n = listStopCount(kept);
-                if (n > 0 && !(await showConfirmModal(`${driverLabel(key)} has ${n} stop${n === 1 ? '' : 's'} on this phone${kept.listChanged ? ' that aren\'t saved' : ''}. Open the ${isDraft ? 'unfinished list' : 'saved route'} instead?`))) return;
+                if (n > 0 && !(await showConfirmModal(`${driverLabel(key)} has ${n} stop${n === 1 ? '' : 's'} on this phone${kept.listChanged ? ' that aren\'t saved' : ''}. Open the ${custom ? custom.what : isDraft ? 'unfinished list' : 'saved route'} instead?`))) return;
                 load();
                 return;
             }
@@ -6168,8 +6230,12 @@
         // ---------- LOAD SAVED ROUTE ----------
         function loadSavedRoute(key) {
             const ref = db.ref(`developer/route_planner/saved_routes/${key}`);
-            ref.once('value').then(snap => {
-                const data = snap.val();
+            ref.once('value').then(snap => applySavedRoute(key, snap.val()))
+                .catch(err => showAlertModal("Error loading saved route: " + err.message));
+        }
+        // Puts a saved route (latest save, or an older one from Past routes) on screen as this driver's list
+        function applySavedRoute(key, data) {
+            {
                 if (!data || !data.stops) {
                     showAlertModal("Route is empty.");
                     return;
@@ -6236,7 +6302,7 @@
                 // Collapse the saved routes dropdown
                 document.getElementById('saved-routes-container').style.display = 'none';
                 document.getElementById('toggle-saved-routes-arrow').textContent = '▼';
-            }).catch(err => showAlertModal("Error loading saved route: " + err.message));
+            }
         }
 
         // ---------- LOAD AN UNFINISHED LIST ----------
@@ -6533,6 +6599,8 @@
         function closeContactListModal() {
             document.getElementById('contact-list-modal').style.display = 'none';
             releaseContactListWakeLock();
+            // Opened from Past routes: go back to the same results
+            if (pastBackAfterList) { pastBackAfterList = false; document.getElementById('past-overlay').classList.add('is-open'); }
         }
 
         // Text size of the list, changed by pinching with two fingers (like other apps). 1 = "Fit": the biggest size
@@ -7422,6 +7490,200 @@
         }
         function closeSettings() {
             document.getElementById('settings-overlay').classList.remove('is-open');
+        }
+        // ---------- PAST ROUTES (Settings > Past routes) ----------
+        // Reads developer/route_planner/route_history/<driver>/<save time ms>: a copy of every Save, never
+        // overwritten and not removed by the Delete button. History starts with the Nov 13 2026 update.
+        // Dates are Brandon dates of the save. All history is after Nov 1 2026, so Brandon is UTC-5 here.
+        // Read-only: nothing here changes a route or the list on screen.
+        const PAST_FIRST_DAY = '2026-11-13';
+        let pastDownOnBackdrop = false;
+        let pastResults = [];   // [{ driver, at, route }]
+        let pastLoadSeq = 0;
+        function pastTodayStr() {
+            const p = brandonParts(Date.now());
+            return p.y + '-' + String(p.m).padStart(2, '0') + '-' + String(p.d).padStart(2, '0');
+        }
+        function pastAddDays(str, n) {
+            const [y, m, d] = str.split('-').map(Number);
+            const t = new Date(Date.UTC(y, m - 1, d + n));
+            return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0');
+        }
+        // Brandon midnight at the start of a YYYY-MM-DD day, in ms (UTC-5 all year from Nov 1 2026)
+        function pastDayStartMs(str) {
+            const [y, m, d] = String(str).split('-').map(Number);
+            if (!y || !m || !d) return NaN;
+            return Date.UTC(y, m - 1, d, 5);
+        }
+        // Every driver this phone knows: Settings drivers, saved routes and unfinished lists
+        function pastDriverKeys() {
+            const keys = new Set();
+            Object.keys((appSettings && appSettings.drivers) || {}).forEach(k => keys.add(k));
+            Object.keys(savedRoutesCache || {}).forEach(k => keys.add(k));
+            Object.keys(draftRoutesCache || {}).forEach(k => keys.add(k));
+            return Array.from(keys).filter(k => k && !/[.#$\[\]\/]/.test(k)).sort((a, b) => savedRouteLabel(a).localeCompare(savedRouteLabel(b)));
+        }
+        function openPastRoutes() {
+            closeSettings();
+            const sel = document.getElementById('past-driver');
+            const was = sel.value;
+            sel.innerHTML = '<option value="">All drivers</option>' + pastDriverKeys().map(k => `<option value="${escapeHtml(k)}">${escapeHtml(savedRouteLabel(k))}</option>`).join('');
+            if (was && sel.querySelector(`option[value="${CSS.escape(was)}"]`)) sel.value = was;
+            const from = document.getElementById('past-from'), to = document.getElementById('past-to');
+            const today = pastTodayStr();
+            [from, to].forEach(el => { el.min = PAST_FIRST_DAY; el.max = today; });
+            if (!from.value) pastQuick(1, true);
+            document.getElementById('past-overlay').classList.add('is-open');
+        }
+        function closePastRoutes() {
+            document.getElementById('past-overlay').classList.remove('is-open');
+        }
+        // days: 0 today, 1 yesterday and today, 7 / 30 last days, 'all' from the first day kept
+        function pastQuick(days, noLoad) {
+            const today = pastTodayStr();
+            document.getElementById('past-to').value = today;
+            document.getElementById('past-from').value = days === 'all' ? PAST_FIRST_DAY : pastAddDays(today, -(days === 0 ? 0 : days === 1 ? 1 : days - 1));
+            if (!noLoad) loadPastRoutes();
+        }
+        async function loadPastRoutes() {
+            const statusEl = document.getElementById('past-status');
+            let fromStr = document.getElementById('past-from').value || PAST_FIRST_DAY;
+            let toStr = document.getElementById('past-to').value || pastTodayStr();
+            if (fromStr > toStr) { const t = fromStr; fromStr = toStr; toStr = t; document.getElementById('past-from').value = fromStr; document.getElementById('past-to').value = toStr; }
+            const start = pastDayStartMs(fromStr), end = pastDayStartMs(pastAddDays(toStr, 1)) - 1;
+            if (!isFinite(start) || !isFinite(end)) { statusEl.textContent = 'Pick a From and To date.'; statusEl.classList.add('is-error'); return; }
+            const picked = document.getElementById('past-driver').value;
+            const drivers = picked ? [picked] : pastDriverKeys();
+            const seq = ++pastLoadSeq;
+            statusEl.classList.remove('is-error');
+            statusEl.textContent = 'Loading…';
+            document.getElementById('past-results').innerHTML = '';
+            try {
+                const lists = await Promise.all(drivers.map(d =>
+                    db.ref('developer/route_planner/route_history/' + d).orderByKey()
+                        .startAt(String(start)).endAt(String(end)).once('value')
+                        .then(snap => {
+                            const out = [];
+                            snap.forEach(child => {
+                                const route = child.val();
+                                const at = Number(child.key) || Number(route && route.timestamp) || 0;
+                                if (route && typeof route === 'object' && at) out.push({ driver: d, at, route });
+                            });
+                            return out;
+                        })));
+                if (seq !== pastLoadSeq) return; // a newer search started
+                pastResults = [].concat(...lists).sort((a, b) => b.at - a.at);
+                renderPastRoutes();
+            } catch (err) {
+                if (seq !== pastLoadSeq) return;
+                pastResults = [];
+                statusEl.textContent = 'Could not load routes: ' + ((err && err.message) || err) + (navigator.onLine ? '' : ' (no internet)');
+                statusEl.classList.add('is-error');
+            }
+        }
+        function pastStopText(st) {
+            return [st.name, st.pickup_location, st.city, st.other_details].filter(Boolean).join(' ').toLowerCase();
+        }
+        function pastStopLine(st, idx, isMatch) {
+            const qty = [['box_qty', 'box'], ['piece_qty', 'piece'], ['envelope_qty', 'envelope'], ['skid_qty', 'skid']]
+                .filter(([k]) => Number(st[k]) > 0).map(([k, w]) => `${Number(st[k])} ${w}${Number(st[k]) === 1 ? '' : 'es'.slice(w.endsWith('x') ? 0 : 1)}`);
+            if (Number(st.weight_lbs) > 0) qty.push(`${Number(st.weight_lbs)} lbs`);
+            const type = st.type === 'pickup' ? 'Pickup' : st.type === 'both' ? 'Pickup + delivery' : st.type === 'delivery' ? 'Delivery' : '';
+            const addr = [st.pickup_location, st.city].filter(Boolean).join(', ');
+            const extra = [type, qty.join(', '), st.other_details].filter(Boolean).join(' · ');
+            return `<li class="${isMatch ? 'is-match' : ''}"><span class="past-name">${escapeHtml(st.name || 'No name')}</span>` +
+                (addr ? `<span class="past-sub">${escapeHtml(addr)}</span>` : '') +
+                (extra ? `<span class="past-sub">${escapeHtml(extra)}</span>` : '') + `</li>`;
+        }
+        function renderPastRoutes() {
+            const statusEl = document.getElementById('past-status');
+            const box = document.getElementById('past-results');
+            const q = (document.getElementById('past-search').value || '').trim().toLowerCase();
+            let html = '', shown = 0, lastDay = '';
+            pastResults.forEach(item => {
+                const { driver, at, route } = item;
+                const stops = route.stops && typeof route.stops === 'object' ? route.stops : {};
+                const order = (Array.isArray(route.order) ? route.order : Object.values(route.order || {})).filter(id => stops[id]);
+                Object.keys(stops).forEach(id => { if (!order.includes(id)) order.push(id); });
+                const matches = q ? order.filter(id => pastStopText(stops[id]).includes(q)) : [];
+                if (q && matches.length === 0) return;
+                shown++;
+                const day = brandonFormat(at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+                if (day !== lastDay) { html += `<div class="past-day">Saved ${escapeHtml(day)}</div>`; lastDay = day; }
+                const who = route.label || savedRouteLabel(driver);
+                const time = brandonFormat(at, { hour: 'numeric', minute: '2-digit' });
+                const start = route.startTime ? ` · starts ${escapeHtml(route.startTime)}` : '';
+                const idx = pastResults.indexOf(item);
+                html += `<div class="past-route"><button type="button" class="past-route-btn" data-past="${idx}"><span>${escapeHtml(who)}</span>` +
+                    `<span class="past-meta">${escapeHtml(time)} · ${order.length} stop${order.length === 1 ? '' : 's'}${start}</span></button>` +
+                    (q ? `<ol class="past-stops">${order.map((id, i) => matches.includes(id) ? pastStopLine(stops[id], i, true).replace('<li ', `<li value="${i + 1}" `) : '').join('')}</ol>` : '') + `</div>`;
+            });
+            box.innerHTML = html;
+            box.querySelectorAll('.past-route-btn').forEach(pastWireButton);
+            statusEl.classList.remove('is-error');
+            if (!pastResults.length) statusEl.textContent = pastLoadSeq ? 'No routes were saved on those days.' : '';
+            else if (q) statusEl.textContent = shown ? `${shown} saved route${shown === 1 ? '' : 's'} with "${document.getElementById('past-search').value.trim()}".` : `No route on those days has "${document.getElementById('past-search').value.trim()}".`;
+            else statusEl.textContent = `${shown} saved route${shown === 1 ? '' : 's'}. A route saved again later in the day shows each time.`;
+        }
+        // Stop ids of a past save, in route order
+        function pastOrder(route) {
+            const stops = route.stops && typeof route.stops === 'object' ? route.stops : {};
+            const order = (Array.isArray(route.order) ? route.order : Object.values(route.order || {})).filter(id => stops[id]);
+            Object.keys(stops).forEach(id => { if (!order.includes(id)) order.push(id); });
+            return order;
+        }
+        // Tap: the full-screen list (same as the List button). Hold: open the route on the map, numbered.
+        const PAST_HOLD_MS = 550;
+        let pastBackAfterList = false;
+        function pastWireButton(btn) {
+            let timer = null, held = false, startX = 0, startY = 0;
+            const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('is-holding'); };
+            btn.addEventListener('pointerdown', e => {
+                held = false; startX = e.clientX; startY = e.clientY; cancel();
+                btn.classList.add('is-holding');
+                timer = setTimeout(() => { timer = null; held = true; btn.classList.remove('is-holding'); if (navigator.vibrate) { try { navigator.vibrate(30); } catch (err) {} } openPastOnMap(Number(btn.dataset.past)); }, PAST_HOLD_MS);
+            });
+            btn.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel(); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancel));
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+            btn.addEventListener('click', e => {
+                e.preventDefault();
+                if (held) { held = false; return; }
+                openPastList(Number(btn.dataset.past));
+            });
+        }
+        function openPastList(i) {
+            const item = pastResults[i];
+            if (!item) return;
+            const stops = item.route.stops || {};
+            const names = pastOrder(item.route).map((id, n) => (n + 1) + ') ' + (stops[id].name || 'No name'));
+            pastBackAfterList = true;
+            closePastRoutes();
+            showContactList(names);
+        }
+        // Opens an older save as that driver's list, the same way a saved route opens (asks before
+        // replacing stops on this phone). Saving it afterwards replaces that driver's current route.
+        async function openPastOnMap(i) {
+            const item = pastResults[i];
+            if (!item || !item.route || !item.route.stops) { showToast('That route is empty.', true); return; }
+            const key = item.driver;
+            const day = brandonFormat(item.at, { weekday: 'short', month: 'short', day: 'numeric' });
+            const time = brandonFormat(item.at, { hour: 'numeric', minute: '2-digit' });
+            // A copy, so changes on screen never touch the history entry kept in memory here
+            const data = JSON.parse(JSON.stringify(item.route));
+            delete data.path;
+            data.order = pastOrder(data);
+            closePastRoutes();
+            await openSavedForDriver(key, false, {
+                what: `route saved ${day}, ${time}`,
+                load: () => {
+                    applySavedRoute(key, data);
+                    showToast(`Opened ${savedRouteLabel(key)}'s route saved ${day}, ${time}. Saving it will replace ${savedRouteLabel(key)}'s current route.`, false, { duration: 7000 });
+                    // Saves over 30 days old have no map points (Google's limit): find them again (phone cache first)
+                    const missing = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup' && (!jobs[id].lat || !jobs[id].lng));
+                    if (missing && map) ensureAllJobsGeocoded().then(() => { renderList(); updateMapMarkersForOrdering(); redrawRouteFromCurrentState(); });
+                }
+            });
         }
         // ---------- VOICE LEARNER (pop-up from the header button) ----------
         // The phone's speech engine can't be taught a voice. What can be done: record the customer's name,
