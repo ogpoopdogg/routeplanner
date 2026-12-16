@@ -1159,6 +1159,13 @@
         .past-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .past-dates label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
         .past-box input, .past-box select { width: 100%; min-width: 0; padding: 10px 12px; font-size: 16px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r); font-family: inherit; }
+        .past-mode { display: flex; gap: 0; margin: 0 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+        .past-mode label { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; cursor: pointer; font-size: 13px; font-weight: 800; color: var(--muted); }
+        .past-mode input { position: absolute; opacity: 0; pointer-events: none; }
+        .past-mode label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+        .past-route-btn .past-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .past-route-btn .past-dates-line { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+        .past-route-btn .past-dates-line b { color: var(--card-text); font-weight: 700; }
         .past-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
         .past-quick button { min-height: 36px; padding: 6px 12px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); background: var(--card-2); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
         .past-quick button:hover { border-color: var(--accent); }
@@ -1173,7 +1180,8 @@
             -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; transition: background .15s; }
         .past-route-btn:hover { background: rgba(245,197,24,0.08); }
         .past-route-btn.is-holding { background: rgba(245,197,24,0.22); }
-        .past-route-btn .past-meta { font-weight: 500; font-size: 13px; color: var(--muted); white-space: nowrap; }
+        .past-route-btn .past-meta { font-weight: 500; font-size: 13px; line-height: 1.4; color: var(--muted); white-space: nowrap; text-align: right; }
+        .past-route-btn .past-dates-line { white-space: nowrap; }
         .past-stops { margin: 0; padding: 0 12px 10px 34px; }
         .past-stops li { padding: 6px 0; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--card-text); }
         .past-stops li.is-match { background: rgba(245,197,24,0.16); margin-left: -22px; padding-left: 22px; border-radius: 6px; }
@@ -1714,12 +1722,17 @@
                 <span id="past-title" class="customer-title">Past routes</span>
                 <button type="button" class="static-note-close" onclick="closePastRoutes()" aria-label="Close">✕</button>
             </div>
-            <p class="settings-help">Pick the days the routes were saved. Routes are often made the night before, so include the day before the delivery day. Tap a route to see its list. Hold it to open it on the map, numbered.</p>
+            <p class="settings-help">Every route shows the day it was saved and its delivery day. A route saved at noon or later is for the next day; one saved in the morning is for that same day. Tap a route to see its list. Hold it to open it on the map, numbered.</p>
+            <div class="past-mode" role="radiogroup" aria-label="Search by">
+                <label><input type="radio" name="past-mode" value="delivery" checked onchange="pastModeChanged()">Delivery day</label>
+                <label><input type="radio" name="past-mode" value="saved" onchange="pastModeChanged()">Saved day</label>
+            </div>
             <div class="past-dates">
                 <label>From <input type="date" id="past-from"></label>
                 <label>To <input type="date" id="past-to"></label>
             </div>
             <div class="past-quick">
+                <button type="button" id="past-tomorrow" onclick="pastQuick(-1)">Tomorrow</button>
                 <button type="button" onclick="pastQuick(0)">Today</button>
                 <button type="button" onclick="pastQuick(1)">Yesterday</button>
                 <button type="button" onclick="pastQuick(7)">Last 7 days</button>
@@ -7515,6 +7528,41 @@
             if (!y || !m || !d) return NaN;
             return Date.UTC(y, m - 1, d, 5);
         }
+        // Delivery day of a save: routes are made the day before, so a save at noon or later is for the
+        // next day, and one before noon (an early-morning edit, or a route finished just after midnight)
+        // is for that same day. Weekends are not skipped. Returns 'YYYY-MM-DD'.
+        const PAST_NEXT_DAY_FROM_HOUR = 12;
+        function pastDayStr(ms) {
+            const p = brandonParts(ms);
+            return p.y + '-' + String(p.m).padStart(2, '0') + '-' + String(p.d).padStart(2, '0');
+        }
+        function pastDeliveryDay(ms) {
+            const p = brandonParts(ms);
+            const day = pastDayStr(ms);
+            return p.hh >= PAST_NEXT_DAY_FROM_HOUR ? pastAddDays(day, 1) : day;
+        }
+        function pastMode() {
+            const el = document.querySelector('input[name="past-mode"]:checked');
+            return el && el.value === 'saved' ? 'saved' : 'delivery';
+        }
+        function pastSetLimits() {
+            const today = pastTodayStr(), delivery = pastMode() === 'delivery';
+            ['past-from', 'past-to'].forEach(id => { const el = document.getElementById(id); el.min = PAST_FIRST_DAY; el.max = delivery ? pastAddDays(today, 1) : today; });
+            document.getElementById('past-tomorrow').hidden = !delivery;
+        }
+        function pastModeChanged() {
+            pastSetLimits();
+            const to = document.getElementById('past-to');
+            if (to.value > to.max) to.value = to.max;
+            if (pastLoadSeq) loadPastRoutes();
+        }
+        // "Tue, Dec 15" (year added when it isn't this year)
+        function pastShortDay(str) {
+            const ms = pastDayStartMs(str) + 12 * 3600000;
+            const opts = { weekday: 'short', month: 'short', day: 'numeric' };
+            if (str.slice(0, 4) !== pastTodayStr().slice(0, 4)) opts.year = 'numeric';
+            return brandonFormat(ms, opts);
+        }
         // Every driver this phone knows: Settings drivers, saved routes and unfinished lists
         function pastDriverKeys() {
             const keys = new Set();
@@ -7529,20 +7577,24 @@
             const was = sel.value;
             sel.innerHTML = '<option value="">All drivers</option>' + pastDriverKeys().map(k => `<option value="${escapeHtml(k)}">${escapeHtml(savedRouteLabel(k))}</option>`).join('');
             if (was && sel.querySelector(`option[value="${CSS.escape(was)}"]`)) sel.value = was;
-            const from = document.getElementById('past-from'), to = document.getElementById('past-to');
-            const today = pastTodayStr();
-            [from, to].forEach(el => { el.min = PAST_FIRST_DAY; el.max = today; });
+            const from = document.getElementById('past-from');
+            pastSetLimits();
             if (!from.value) pastQuick(1, true);
             document.getElementById('past-overlay').classList.add('is-open');
         }
         function closePastRoutes() {
             document.getElementById('past-overlay').classList.remove('is-open');
         }
-        // days: 0 today, 1 yesterday and today, 7 / 30 last days, 'all' from the first day kept
+        // days: -1 tomorrow only, 0 today only, 1 yesterday only, 7 / 30 last days, 'all' from the first day kept
         function pastQuick(days, noLoad) {
             const today = pastTodayStr();
-            document.getElementById('past-to').value = today;
-            document.getElementById('past-from').value = days === 'all' ? PAST_FIRST_DAY : pastAddDays(today, -(days === 0 ? 0 : days === 1 ? 1 : days - 1));
+            let from = today, to = today;
+            if (days === -1) { from = to = pastAddDays(today, 1); }
+            else if (days === 1) { from = to = pastAddDays(today, -1); }
+            else if (days === 'all') { from = PAST_FIRST_DAY; if (pastMode() === 'delivery') to = pastAddDays(today, 1); }
+            else if (days > 1) { from = pastAddDays(today, -(days - 1)); }
+            document.getElementById('past-from').value = from;
+            document.getElementById('past-to').value = to;
             if (!noLoad) loadPastRoutes();
         }
         async function loadPastRoutes() {
@@ -7550,7 +7602,10 @@
             let fromStr = document.getElementById('past-from').value || PAST_FIRST_DAY;
             let toStr = document.getElementById('past-to').value || pastTodayStr();
             if (fromStr > toStr) { const t = fromStr; fromStr = toStr; toStr = t; document.getElementById('past-from').value = fromStr; document.getElementById('past-to').value = toStr; }
-            const start = pastDayStartMs(fromStr), end = pastDayStartMs(pastAddDays(toStr, 1)) - 1;
+            // Saved day: saves on those days. Delivery day: saves from noon the day before From to just before noon on the day after To.
+            const byDelivery = pastMode() === 'delivery';
+            const shift = byDelivery ? (PAST_NEXT_DAY_FROM_HOUR - 24) * 3600000 : 0;
+            const start = pastDayStartMs(fromStr) + shift, end = pastDayStartMs(pastAddDays(toStr, 1)) + shift - 1;
             if (!isFinite(start) || !isFinite(end)) { statusEl.textContent = 'Pick a From and To date.'; statusEl.classList.add('is-error'); return; }
             const picked = document.getElementById('past-driver').value;
             const drivers = picked ? [picked] : pastDriverKeys();
@@ -7599,6 +7654,7 @@
             const statusEl = document.getElementById('past-status');
             const box = document.getElementById('past-results');
             const q = (document.getElementById('past-search').value || '').trim().toLowerCase();
+            const byDelivery = pastMode() === 'delivery';
             let html = '', shown = 0, lastDay = '';
             pastResults.forEach(item => {
                 const { driver, at, route } = item;
@@ -7608,22 +7664,29 @@
                 const matches = q ? order.filter(id => pastStopText(stops[id]).includes(q)) : [];
                 if (q && matches.length === 0) return;
                 shown++;
-                const day = brandonFormat(at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-                if (day !== lastDay) { html += `<div class="past-day">Saved ${escapeHtml(day)}</div>`; lastDay = day; }
+                const savedDay = pastDayStr(at), deliveryDay = pastDeliveryDay(at);
+                const groupDay = byDelivery ? deliveryDay : savedDay;
+                if (groupDay !== lastDay) {
+                    const long = brandonFormat(pastDayStartMs(groupDay) + 12 * 3600000, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+                    html += `<div class="past-day">${byDelivery ? 'Delivery' : 'Saved'} ${escapeHtml(long)}</div>`;
+                    lastDay = groupDay;
+                }
                 const who = route.label || savedRouteLabel(driver);
                 const time = brandonFormat(at, { hour: 'numeric', minute: '2-digit' });
-                const start = route.startTime ? ` · starts ${escapeHtml(route.startTime)}` : '';
+                const start = route.startTime ? `<br>starts ${escapeHtml(route.startTime)}` : '';
                 const idx = pastResults.indexOf(item);
-                html += `<div class="past-route"><button type="button" class="past-route-btn" data-past="${idx}"><span>${escapeHtml(who)}</span>` +
-                    `<span class="past-meta">${escapeHtml(time)} · ${order.length} stop${order.length === 1 ? '' : 's'}${start}</span></button>` +
+                html += `<div class="past-route"><button type="button" class="past-route-btn" data-past="${idx}"><span class="past-who"><span>${escapeHtml(who)}</span>` +
+                    `<span class="past-dates-line">Delivery <b>${escapeHtml(pastShortDay(deliveryDay))}</b></span>` +
+                    `<span class="past-dates-line">Saved <b>${escapeHtml(pastShortDay(savedDay))}, ${escapeHtml(time)}</b></span></span>` +
+                    `<span class="past-meta">${order.length} stop${order.length === 1 ? '' : 's'}${start}</span></button>` +
                     (q ? `<ol class="past-stops">${order.map((id, i) => matches.includes(id) ? pastStopLine(stops[id], i, true).replace('<li ', `<li value="${i + 1}" `) : '').join('')}</ol>` : '') + `</div>`;
             });
             box.innerHTML = html;
             box.querySelectorAll('.past-route-btn').forEach(pastWireButton);
             statusEl.classList.remove('is-error');
-            if (!pastResults.length) statusEl.textContent = pastLoadSeq ? 'No routes were saved on those days.' : '';
+            if (!pastResults.length) statusEl.textContent = pastLoadSeq ? (byDelivery ? 'No routes for delivery on those days.' : 'No routes were saved on those days.') : '';
             else if (q) statusEl.textContent = shown ? `${shown} saved route${shown === 1 ? '' : 's'} with "${document.getElementById('past-search').value.trim()}".` : `No route on those days has "${document.getElementById('past-search').value.trim()}".`;
-            else statusEl.textContent = `${shown} saved route${shown === 1 ? '' : 's'}. A route saved again later in the day shows each time.`;
+            else statusEl.textContent = `${shown} saved route${shown === 1 ? '' : 's'}. A route saved more than once shows each time.`;
         }
         // Stop ids of a past save, in route order
         function pastOrder(route) {
