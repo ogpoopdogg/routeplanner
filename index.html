@@ -1754,8 +1754,7 @@
                 <button type="button" id="past-tomorrow" onclick="pastQuick(-1)">Tomorrow</button>
                 <button type="button" onclick="pastQuick(0)">Today</button>
                 <button type="button" onclick="pastQuick(1)">Yesterday</button>
-                <button type="button" onclick="pastQuick(7)">Last 7 days</button>
-                <button type="button" onclick="pastQuick(30)">Last 30 days</button>
+                <button type="button" onclick="pastQuick(3)">Last 3 days</button>
             </div>
             <div class="past-row">
                 <select id="past-driver" aria-label="Driver"></select>
@@ -7673,7 +7672,7 @@
         function closePastRoutes() {
             document.getElementById('past-overlay').classList.remove('is-open');
         }
-        // days: -1 tomorrow only, 0 today only, 1 yesterday only, 7 / 30 last days. No "Everything" (Justin, Dec 17: too much download); use From/To
+        // days: -1 tomorrow only, 0 today only, 1 yesterday only, 3 last 3 days. No longer quick ranges (Justin, Dec 17: 7 / 30 days and "Everything" download too much); use From/To
         function pastQuick(days, noLoad) {
             const today = pastTodayStr();
             let from = today, to = today;
