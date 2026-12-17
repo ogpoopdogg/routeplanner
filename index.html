@@ -2910,6 +2910,8 @@
                 if (activePolyline) { activePolyline.setMap(null); activePolyline = null; }
                 Object.values(mapMarkers).forEach(m => m.setMap(null));
                 mapMarkers = {};
+                // Big map open: put the stops back on it (no route yet)
+                if (document.getElementById('map-modal').style.display === 'block') drawPreviewMarkers();
                 // Render list without numbers
                 renderList(); // this will render simple list
                 // Update counter
@@ -4310,6 +4312,8 @@
                 showToast(`Start time ${formatOpensAt(usualStart)} (${driverLabel(currentDriver)}'s usual time from Settings).`);
                 return true;
             }
+            // No driver picked: never ask (Justin always sets start times in Settings). No start time = no arrival times.
+            if (!currentDriver) return true;
             const startInput = document.getElementById('custom-dialog-input');
             if (startInput) startInput.type = 'time';
             const startAnswer = await showPromptModal(
@@ -5451,6 +5455,7 @@
         // ---- Map markers for ordering mode ----
         function updateMapMarkersForOrdering() {
             if (!map) return;
+            if (previewInfo) previewInfo.close();
             // Clear existing markers from auto-optimizer (they are in mapMarkers)
             Object.values(mapMarkers).forEach(m => m.setMap(null));
             mapMarkers = {};
@@ -6812,9 +6817,37 @@
                 if (isOrderingMode || routeState.isFinalized) {
                     updateMapMarkersForOrdering();
                     redrawRouteFromCurrentState();
+                } else {
+                    drawPreviewMarkers();
                 }
                 updateUI();
             }, 100);
+        }
+
+        // No route being made yet (e.g. no driver picked, start time skipped): still show every stop
+        // on the big map with its name, so each address can be checked. Tap a pin = its address.
+        // Uses the spots already looked up for the mini map (no new Google requests).
+        var previewInfo = null;
+        function drawPreviewMarkers() {
+            if (!map || isOrderingMode || routeState.isFinalized || activePolyline) return;
+            Object.values(mapMarkers).forEach(m => m.setMap(null));
+            mapMarkers = {};
+            Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').forEach(id => {
+                const job = jobs[id];
+                if (!job.lat || !job.lng) return;
+                const pos = { lat: job.lat, lng: job.lng };
+                const marker = new google.maps.Marker({
+                    position: pos, map: map,
+                    label: { text: job.name || 'No name', color: '#F59E0B', fontWeight: 'bold', fontSize: '16px', className: 'driver-map-label-pending' },
+                    icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: '#F59E0B', fillOpacity: 1, strokeColor: 'white', strokeWeight: 2, labelOrigin: new google.maps.Point(0, -2.1) }
+                });
+                marker.addListener('click', () => {
+                    if (!previewInfo) previewInfo = new google.maps.InfoWindow();
+                    previewInfo.setContent(`<div style="color:#111;font-size:14px;line-height:1.35"><b>${escapeHtml(job.name || 'No name')}</b><br>${escapeHtml(job.pickup_location || '')}, ${escapeHtml(job.city || '')}</div>`);
+                    previewInfo.open({ map: map, anchor: marker });
+                });
+                mapMarkers[id] = marker;
+            });
         }
 
         function closeMap() {
