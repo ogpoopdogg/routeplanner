@@ -972,6 +972,8 @@
         .hdr-driver span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 900; letter-spacing: .06em; color: var(--accent); animation: hdr-driver-pulse 2.8s ease-in-out infinite; }
         @keyframes hdr-driver-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: .7; } }
         body.light-mode .hdr-driver span { color: #111827; }
+        /* Tapping the driver name in the top bar opens the driver list, same as the Pick driver button */
+        .hdr-driver.has-name { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         @media (max-width: 340px) { .hdr-driver { left: 62px; right: 100px; } .hdr-driver span { font-size: 21px; letter-spacing: .03em; } }
         .driver-pick-icon { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.45)); }
         /* updateDriverPick() still writes the name and status here; hidden, the ring shows the status */
@@ -1396,7 +1398,7 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
     </div>
-    <div class="hdr-driver" aria-live="polite"><span id="hdr-driver-name"></span></div>
+    <div class="hdr-driver" id="hdr-driver" aria-live="polite" onclick="openDriverSheet()" title="Pick another driver"><span id="hdr-driver-name"></span></div>
     <div class="hdr-right">
     <button id="share-btn" class="hdr-btn hdr-share" onclick="shareRoute()" aria-label="Share" title="Share route">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -8081,6 +8083,7 @@
             document.getElementById('driver-pick-meta').textContent = key ? meta : '';
             const hdrName = document.getElementById('hdr-driver-name');
             if (hdrName) hdrName.textContent = key ? driverLabel(key).toUpperCase() : '';
+            if (hdrName) hdrName.parentElement.classList.toggle('has-name', !!key);
             fitHdrDriverName();
             btn.title = key ? `${driverLabel(key)}: ${meta}. Tap to pick another driver. Hold for no driver.` : 'Pick the driver';
         }
