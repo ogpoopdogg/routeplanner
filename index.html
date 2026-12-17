@@ -4295,6 +4295,8 @@
                 showToast(`Start time ${formatOpensAt(usualStart)} (${driverLabel(currentDriver)}'s usual time from Settings).`);
                 return true;
             }
+            // No driver picked: never ask (Justin always sets start times in Settings). No start time = no arrival times.
+            if (!currentDriver) return true;
             const startInput = document.getElementById('custom-dialog-input');
             if (startInput) startInput.type = 'time';
             const startAnswer = await showPromptModal(
