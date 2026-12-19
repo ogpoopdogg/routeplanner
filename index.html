@@ -886,6 +886,10 @@
         }
         .suggest-edit svg { width: 17px; height: 17px; }
         .suggest-edit:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+        /* A customer's own contact from Request Pickup (read-only): the company it came from under the name */
+        .suggest-pickup { display: flex; flex-direction: column; gap: 2px; }
+        .suggest-pickup .suggest-from { font-size: 12px; font-weight: 500; color: var(--text-2, var(--text)); opacity: .75; overflow-wrap: anywhere; }
+        .suggest-pickup:hover .suggest-from { opacity: 1; }
         .customer-box { max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; }
         .customer-title { color: var(--text) !important; }
         .customer-title::before { background: var(--accent) !important; box-shadow: 0 0 10px var(--accent) !important; }
@@ -2201,6 +2205,7 @@
 
         // ---------- ADDRESS AUTOCOMPLETE (from command.html) ----------
         function handleNameInput(val) {
+            loadCompanyBooks();
             showSuggestions(val, 'suggestions', name => `<div class="suggestion-item suggest-customer" data-name="${escapeHtml(name)}" onclick="selectClient(this.dataset.name)"><span class="suggestion-main">${escapeHtml(name)}</span><button type="button" class="suggest-edit" aria-label="Edit ${escapeHtml(name)}" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); openCustomerEditor(this.parentNode.dataset.name)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>`);
         }
         // Suggests real city names (unique) taken from the saved contacts
@@ -2237,9 +2242,78 @@
         function showSuggestions(val, elementId, htmlCallback) {
             const box = document.getElementById(elementId);
             const matches = matchList(val, Object.keys(addressData));
-            if (matches.length === 0) { box.style.display = 'none'; return; }
-            box.innerHTML = matches.map(htmlCallback).join('');
+            // The stop name box also lists customers' own contacts from Request Pickup, after the saved customers
+            const extra = elementId === 'suggestions' ? companyMatches(val, 8 - matches.length) : [];
+            if (matches.length === 0 && extra.length === 0) { box.style.display = 'none'; return; }
+            box.innerHTML = matches.map(htmlCallback).join('') + extra.map(companyContactHtml).join('');
             box.style.display = 'block';
+        }
+
+        /* ---------- Customers' own contacts (Request Pickup address books) ----------
+           Read-only: companies/<company>/address_book, which staff can read and customers only for
+           their own company (customers never see address_lookup). Read at most every 5 minutes while
+           typing a stop name, and only used as suggestions. Nothing is written back to the customer.
+           Picking one fills the form; adding the stop then saves the name, address, city and spot to
+           address_lookup the usual way (saveContactAddress). Phone and email are never copied. */
+        let coBooks = { at: 0, list: [] };
+        function loadCompanyBooks() {
+            if (!db || !currentUser || Date.now() - coBooks.at < 300000) return;
+            coBooks.at = Date.now();
+            db.ref('companies').once('value').then(snap => {
+                const list = [];
+                Object.values(snap.val() || {}).forEach(v => {
+                    v = v || {};
+                    const company = String(v.name || '').trim();
+                    Object.values(v.address_book || {}).forEach(e => {
+                        if (!e || !String(e.name || '').trim() || !String(e.address || '').trim()) return;
+                        list.push({
+                            name: String(e.name).replace(/\s+/g, ' ').trim(),
+                            address: String(e.address).trim(),
+                            city: String(e.city || '').trim(),
+                            lat: typeof e.lat === 'number' ? e.lat : null,
+                            lng: typeof e.lng === 'number' ? e.lng : null,
+                            company: company
+                        });
+                    });
+                });
+                coBooks.list = list;
+                // Typing already: show them now instead of on the next key
+                const f = document.getElementById('f-name');
+                if (f && document.activeElement === f && f.value.trim()) handleNameInput(f.value);
+            }).catch(err => { coBooks.at = 0; console.warn('Request Pickup contacts not loaded:', err && err.message); });
+        }
+        // Contacts whose name matches, leaving out names already saved as customers and repeats
+        // (same name and address in several companies' books)
+        function companyMatches(val, limit) {
+            if (limit <= 0 || !coBooks.list.length) return [];
+            const seen = new Set();
+            const pool = coBooks.list.filter(c => {
+                if (findContactKey(c.name)) return false;
+                const k = (c.name + '|' + c.address).toLowerCase();
+                if (seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+            const order = matchList(val, pool.map(c => c.name), pool.length);
+            const out = [];
+            const used = new Set();
+            order.forEach(name => pool.forEach((c, i) => { if (c.name === name && !used.has(i) && out.length < limit) { used.add(i); out.push(c); } }));
+            return out;
+        }
+        function companyContactHtml(c) {
+            const i = coBooks.list.indexOf(c);
+            const from = ['From Request Pickup', c.company, c.address].filter(Boolean).join(' \u00b7 ');
+            return `<div class="suggestion-item suggest-pickup" data-i="${i}" onclick="selectCompanyContact(+this.dataset.i)" title="${escapeHtml(from)}"><span class="suggestion-main">${escapeHtml(c.name)}</span><span class="suggest-from">${escapeHtml(from)}</span></div>`;
+        }
+        function selectCompanyContact(i) {
+            const c = coBooks.list[i];
+            if (!c) return;
+            document.getElementById('f-name').value = c.name;
+            document.getElementById('f-address').value = c.address;
+            document.getElementById('f-city').value = c.city;
+            document.getElementById('f-unit').value = '';
+            document.getElementById('suggestions').style.display = 'none';
+            pickedSpot = c.lat != null && c.lng != null ? { text: c.address, city: c.city, lat: c.lat, lng: c.lng } : null;
         }
         function selectClient(name) {
             const data = addressData[name];
