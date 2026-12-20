@@ -687,7 +687,23 @@
         #return-trip-btn.is-on .rt-switch::after { transform: translateX(14px); }
         #return-trip-btn svg { flex-shrink: 0; color: #9ca3af; }
         #return-trip-btn.is-on svg { color: #f87171; }
-        #map-modal.picking-first #return-trip-btn { display: none; }
+        #map-modal.picking-first #return-trip-btn, #map-modal.picking-first #start-pick-btn, #map-modal.picking-first #start-pick-panel { display: none; }
+        /* Start point: under the return trip switch. Green dot = same colour as the "S" pin on the map */
+        #start-pick-btn { position: fixed; top: 60px; left: 10px; z-index: 3005; height: 42px; max-width: min(260px, 62vw); display: flex; align-items: center; gap: 7px; padding: 0 10px 0 8px; border-radius: 12px; cursor: pointer; font-weight: 800; font-size: 13px; color: #fff; background: rgba(10,14,22,0.78); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%); box-shadow: 0 12px 30px -10px rgba(0,0,0,0.7); }
+        #start-pick-btn .sp-dot { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: #22c55e; border: 2px solid #fff; }
+        #start-pick-btn .sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #start-pick-btn svg { flex-shrink: 0; color: #9ca3af; }
+        #start-pick-btn.is-away { border-color: rgba(34,197,94,0.7); }
+        #start-pick-panel { display: none; position: fixed; top: 108px; left: 10px; z-index: 3006; width: min(320px, calc(100vw - 20px)); max-height: calc(100vh - 230px); overflow-y: auto; padding: 6px; border-radius: 14px; color: #fff; background: rgba(10,14,22,0.94); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 18px 40px -12px rgba(0,0,0,0.85); }
+        #start-pick-panel.is-open { display: block; animation: rise-in .2s var(--ease); }
+        #start-pick-panel .sp-head { padding: 8px 10px 6px; font-size: 14px; font-weight: 700; }
+        #start-pick-panel .sp-head small, #start-pick-panel .sp-row small { display: block; font-size: 12px; font-weight: 600; color: #9ca3af; margin-top: 2px; }
+        #start-pick-panel .sp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; font-size: 15px; cursor: pointer; }
+        #start-pick-panel .sp-row:active { background: rgba(255,255,255,0.08); }
+        #start-pick-panel .sp-row.is-on { background: rgba(34,197,94,0.16); }
+        #start-pick-panel .sp-tick { flex-shrink: 0; width: 18px; color: #22c55e; font-weight: 900; }
+        #start-pick-panel .sp-txt { min-width: 0; overflow-wrap: anywhere; }
+        #start-pick-panel .sp-note { padding: 8px 10px 6px; font-size: 12.5px; color: #9ca3af; }
         /* Narrow phones: switch + arrow only, so it stays clear of the stop counter in the middle */
         @media (max-width: 439px) { #return-trip-btn { gap: 6px; padding: 0 8px; } #return-trip-btn .rt-label { display: none; } }
         #calculating-route-indicator { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3005; display: none; padding: 7px 14px 7px 32px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .02em; color: #fbbf24; background: rgba(10,14,22,0.78); border: 1px solid rgba(251,191,36,0.35); }
@@ -1509,6 +1525,8 @@
         <button id="auto-optimize-btn" class="create-route-btn map-modal-btn" onclick="autoOptimizeFromFirstStop()">AUTO-OPTIMIZE</button>
         <div id="map-stop-counter"></div>
         <button id="return-trip-btn" type="button" class="is-on" aria-pressed="true" aria-label="Return trip" onclick="toggleReturnTrip()"><span class="rt-switch"></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="rt-label">Return</span></button>
+        <button id="start-pick-btn" type="button" aria-label="Start point" aria-expanded="false" onclick="toggleStartPicker()"><span class="sp-dot">S</span><span class="sp-name">Shop</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div id="start-pick-panel" role="dialog" aria-label="Pick the start point"></div>
         <div id="calculating-route-indicator">Calculating route...</div>
         <button id="undo-assignment-btn" onclick="undoLastAssignment()" aria-label="Undo last assignment">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 7"/></svg>
@@ -3662,14 +3680,21 @@
                 center: { lat: 49.8425, lng: -99.9497 },
                 zoom: 12,
                 gestureHandling: 'greedy',
+                // Map / Satellite on the left middle: top-left is taken by the return trip switch and start button
+                mapTypeControlOptions: { position: google.maps.ControlPosition.LEFT_CENTER },
                 styles: document.body.classList.contains('light-mode') ? [] : mapStyles
             });
             // Add origin marker for tap-order (moved when the shop changes in Settings)
+            // Green "S" = where the route starts (the driver's start point or the shop). Tap = change it.
             shopMarker = new google.maps.Marker({
                 position: routeStartPoint(),
                 map: map,
-                title: routeStartName() + ' (start)'
+                title: routeStartName() + ' (start)',
+                icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor: '#22c55e', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2.5 },
+                label: { text: 'S', color: '#fff', fontSize: '12px', fontWeight: '800' }, zIndex: 6
             });
+            shopMarker.addListener('click', () => toggleStartPicker(true));
+            map.addListener('click', () => { if (startPickOpen) toggleStartPicker(false); });
             updateRouteEndMarkers();
 
             // Draw the stops and route lines made before the map existed
@@ -5206,6 +5231,7 @@
                 document.getElementById('first-stop-sub').textContent = allNumbered
                     ? 'This route is made already: it is optimized again, the rest in order from there.'
                     : 'The rest are put in order from there.';
+                toggleStartPicker(false);
                 modal.classList.add('picking-first');
                 // Leave room for the message at the top and Cancel at the bottom
                 map.fitBounds(bounds, { top: 140, bottom: 90, left: 40, right: 40 });
@@ -6953,6 +6979,7 @@
 
         function closeMap() {
             if (firstStopPick) finishFirstStopPick(null); // ✕ while picking the first stop = cancel
+            toggleStartPicker(false);
             document.getElementById('map-modal').style.display = 'none';
         }
 
@@ -7653,6 +7680,7 @@
                 rwPointsLoading = null;
                 onDriverEndsChanged();
                 if (document.getElementById('settings-overlay').classList.contains('is-open')) renderSettings();
+                if (startPickOpen) { renderStartPicker(); showStartPickPins(); }
             });
             return rwPointsLoading;
         }
@@ -7667,12 +7695,15 @@
             return live ? { lat: live.lat, lng: live.lng, name: live.name } : { lat: ref.lat, lng: ref.lng, name: String(ref.name || 'Saved point') };
         }
         // Where the picked driver's route starts: their start point, else the shop.
+        // No driver picked: the start chosen on the big map is kept on this device only, until the app closes.
+        let noDriverStart = null;
+        function routeStartRef() { return currentDriver ? driverEnds(currentDriver).startPoint : noDriverStart; }
         function routeStartPoint() {
-            const p = driverPointLoc(driverEnds(currentDriver).startPoint);
+            const p = driverPointLoc(routeStartRef());
             return p ? { lat: p.lat, lng: p.lng } : shopPoint();
         }
         function routeStartName() {
-            const p = driverPointLoc(driverEnds(currentDriver).startPoint);
+            const p = driverPointLoc(routeStartRef());
             return p ? p.name : shopAddress();
         }
         // Where the return trip (the red line) goes: their end point, else back where they started.
@@ -7718,6 +7749,80 @@
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             btn.title = on ? `Return trip on: the red line goes back to ${routeEndName()}. Tap to turn it off.` : 'Return trip off: the route ends at the last stop. Tap to turn it on.';
         }
+        // ---------- START POINT ON THE BIG MAP ----------
+        // The button under the return trip switch (and the green "S" pin) picks where the route starts: the shop
+        // or one of Route Watcher's saved points. It is the same setting as Start in Settings > Drivers, saved in
+        // Firebase for the picked driver. With no driver picked it lasts only until the app closes.
+        let startPickOpen = false, startPickPins = [];
+        function updateStartPickBtn() {
+            const btn = document.getElementById('start-pick-btn');
+            if (!btn) return;
+            const ref = routeStartRef();
+            const p = driverPointLoc(ref);
+            btn.querySelector('.sp-name').textContent = p ? p.name : 'Shop';
+            btn.classList.toggle('is-away', !!p);
+            btn.title = `Start: ${routeStartName()}. Tap to change.`;
+            btn.setAttribute('aria-expanded', startPickOpen ? 'true' : 'false');
+        }
+        function toggleStartPicker(open) {
+            const panel = document.getElementById('start-pick-panel');
+            if (!panel) return;
+            startPickOpen = typeof open === 'boolean' ? open : !startPickOpen;
+            panel.classList.toggle('is-open', startPickOpen);
+            updateStartPickBtn();
+            if (!startPickOpen) { hideStartPickPins(); return; }
+            renderStartPicker();
+            showStartPickPins();
+            loadRouteWatcherPoints(); // fresh list each time (one small read), so points added in Route Watcher show
+        }
+        function renderStartPicker() {
+            const panel = document.getElementById('start-pick-panel');
+            if (!panel) return;
+            const ref = routeStartRef();
+            const pickedId = ref && ref.id ? ref.id : '';
+            const row = (id, name, sub, on) => `<button type="button" class="sp-row${on ? ' is-on' : ''}" onclick="pickStartPoint(${jsArg(id)})"><span class="sp-tick">${on ? '✓' : ''}</span><span class="sp-txt"><b>${escapeHtml(name)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span></button>`;
+            let html = `<div class="sp-head">${currentDriver ? `Where does <b>${escapeHtml(driverLabel(currentDriver))}</b> start?` : 'Where does this route start?'}<small>${currentDriver ? 'Saved for this driver (same as Start in Settings).' : 'No driver picked: kept only until the app closes.'}</small></div>`;
+            html += row('', 'Shop', shopAddress(), !pickedId);
+            let found = !pickedId;
+            rwPoints.forEach(p => { if (p.id === pickedId) found = true; html += row(p.id, p.name, 'Route Watcher point', p.id === pickedId); });
+            if (!found) html += row(pickedId, String(ref.name || 'Saved point'), 'Not in Route Watcher any more', true);
+            const note = rwPointsState === 'error' ? "Couldn't read Route Watcher's saved points. Check the connection and try again."
+                : rwPointsState === 'loading' && !rwPoints.length ? "Loading Route Watcher's saved points..."
+                : rwPoints.length ? 'Or tap a yellow pin on the map.' : 'No saved points in Route Watcher yet. Add them there with the yellow pin button on its map.';
+            html += `<div class="sp-note">${escapeHtml(note)}</div>`;
+            panel.innerHTML = html;
+        }
+        // Route Watcher's points as yellow pins while the list is open: tap one to start there.
+        function showStartPickPins() {
+            hideStartPickPins();
+            if (!map || !window.google) return;
+            const pickedId = (routeStartRef() || {}).id || '';
+            rwPoints.forEach(p => {
+                const m = new google.maps.Marker({
+                    position: { lat: p.lat, lng: p.lng }, map: map, title: p.name, zIndex: 7,
+                    icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: p.id === pickedId ? '#22c55e' : '#facc15', fillOpacity: 1, strokeColor: '#111', strokeWeight: 2, labelOrigin: new google.maps.Point(0, -2.2) },
+                    label: { text: p.name, color: '#facc15', fontSize: '13px', fontWeight: '800', className: 'driver-map-label-pending' }
+                });
+                m.addListener('click', () => pickStartPoint(p.id));
+                startPickPins.push(m);
+            });
+        }
+        function hideStartPickPins() {
+            startPickPins.forEach(m => m.setMap(null));
+            startPickPins = [];
+        }
+        function pickStartPoint(id) {
+            const ref = routeStartRef();
+            const p = id ? rwPoints.find(x => x.id === id) : null;
+            // The row for a point no longer in Route Watcher's list: keep it as it is
+            const value = p ? { id: p.id, name: p.name, lat: p.lat, lng: p.lng } : (id && ref && ref.id === id ? ref : null);
+            if (currentDriver) writeSetting('drivers/' + currentDriver + '/startPoint', value);
+            else noDriverStart = value;
+            toggleStartPicker(false);
+            onDriverEndsChanged();
+            if (document.getElementById('settings-overlay').classList.contains('is-open')) renderSettings();
+            showToast(`Start: ${value ? value.name : 'Shop'}${currentDriver ? ' for ' + driverLabel(currentDriver) : ''}`);
+        }
         // The start pin and the end pin on the big map follow the picked driver.
         let endMarker = null;
         function updateRouteEndMarkers() {
@@ -7740,6 +7845,7 @@
             const s = routeStartPoint(), e = routeEndPoint();
             const k = [s.lat, s.lng, e.lat, e.lng, routeReturns()].join(',');
             updateReturnTripBtn();
+            updateStartPickBtn();
             updateRouteEndMarkers();
             if (k === lastDriverEndsKey) return;
             const first = lastDriverEndsKey === null;
