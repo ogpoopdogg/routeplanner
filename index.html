@@ -680,6 +680,16 @@
         #finish-early-btn { right: 20px; background: linear-gradient(180deg, rgba(52,211,153,0.92), rgba(16,185,129,0.92)); border: 1px solid rgba(255,255,255,0.25); }
         #undo-assignment-btn:hover, #finish-early-btn:hover, #reset-driver-view-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
         #undo-assignment-btn:active, #finish-early-btn:active, #reset-driver-view-btn:active { transform: scale(.95); }
+        #return-trip-btn { position: fixed; top: 10px; left: 10px; z-index: 3005; height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 10px; border-radius: 12px; cursor: pointer; font-weight: 800; font-size: 13px; letter-spacing: .04em; color: #fff; background: rgba(10,14,22,0.78); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%); box-shadow: 0 12px 30px -10px rgba(0,0,0,0.7); }
+        #return-trip-btn .rt-switch { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #4b5563; transition: background .2s; flex-shrink: 0; }
+        #return-trip-btn .rt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--spring); }
+        #return-trip-btn.is-on .rt-switch { background: #ef4444; }
+        #return-trip-btn.is-on .rt-switch::after { transform: translateX(14px); }
+        #return-trip-btn svg { flex-shrink: 0; color: #9ca3af; }
+        #return-trip-btn.is-on svg { color: #f87171; }
+        #map-modal.picking-first #return-trip-btn { display: none; }
+        /* Narrow phones: switch + arrow only, so it stays clear of the stop counter in the middle */
+        @media (max-width: 439px) { #return-trip-btn { gap: 6px; padding: 0 8px; } #return-trip-btn .rt-label { display: none; } }
         #calculating-route-indicator { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3005; display: none; padding: 7px 14px 7px 32px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .02em; color: #fbbf24; background: rgba(10,14,22,0.78); border: 1px solid rgba(251,191,36,0.35); }
         /* "Which stop is first?" on the map: tap a pin (auto-optimize) */
         #first-stop-banner { display: none; position: fixed; top: calc(env(safe-area-inset-top, 0px) + 62px); left: 12px; right: 12px; z-index: 3006; padding: 12px 14px; border-radius: 14px; font-size: 17px; line-height: 1.35; font-weight: 700; color: #fff; background: rgba(10,14,22,0.88); border: 2px solid var(--accent); box-shadow: 0 16px 40px -14px rgba(0,0,0,0.8); pointer-events: none; }
@@ -1216,6 +1226,13 @@
         .driver-row input[type=time] { width: 104px; min-height: 36px; padding: 4px 6px; font-size: 14px; }
         .driver-row .driver-remove { width: 34px; height: 34px; flex-shrink: 0; padding: 0; cursor: pointer; border-radius: 9px; color: var(--muted); background: transparent; border: 1px solid var(--border-strong); }
         .driver-row .driver-remove:hover { color: #ef4444; border-color: rgba(239,68,68,0.5); }
+        .driver-row { flex-wrap: wrap; }
+        .driver-ends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
+        .driver-ends .de-field { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 0; font-weight: 600; cursor: default; }
+        .driver-ends .de-field select { flex: 1; min-width: 0; min-height: 34px; padding: 4px 6px; font-size: 14px; border-radius: 8px; color: var(--text); background: var(--card); border: 1px solid var(--border-strong); }
+        .driver-ends .de-return { flex: 0 0 auto; gap: 6px; font-weight: 600; }
+        .driver-ends .de-return input[type=checkbox] { width: 18px; height: 18px; accent-color: #ef4444; }
+        .driver-ends .de-oneway { flex: 1 1 140px; font-style: italic; }
         .driver-empty { padding: 10px; font-size: 13px; color: var(--muted); }
         .settings-toggle input[type=radio], .settings-toggle input[type=checkbox] { min-height: 0; margin: 0; padding: 0; }
         .settings-toggle { display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; font-size: 14px; font-weight: 600; }
@@ -1491,6 +1508,7 @@
         <button id="create-route-map" class="create-route-btn map-modal-btn" onclick="startCreateRoute()" title="Start the route over">RE-CREATE</button>
         <button id="auto-optimize-btn" class="create-route-btn map-modal-btn" onclick="autoOptimizeFromFirstStop()">AUTO-OPTIMIZE</button>
         <div id="map-stop-counter"></div>
+        <button id="return-trip-btn" type="button" class="is-on" aria-pressed="true" aria-label="Return trip" onclick="toggleReturnTrip()"><span class="rt-switch"></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="rt-label">Return</span></button>
         <div id="calculating-route-indicator">Calculating route...</div>
         <button id="undo-assignment-btn" onclick="undoLastAssignment()" aria-label="Undo last assignment">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 7"/></svg>
@@ -1692,15 +1710,17 @@
                 </div>
                 <div id="settings-driver-rows" class="driver-rows"></div>
                 <p class="settings-help" style="margin-top:8px;">The time next to a driver is their usual start time. It's filled in for you when you make their route.</p>
+                <p class="settings-help">Start and End are Route Watcher's saved points (the yellow pins). Turn Return trip off for a driver who carries on with their day after the last stop.</p>
+                <p class="settings-help" id="settings-rw-note" hidden></p>
             </div>
             <div class="settings-section">
                 <h4>Shop</h4>
-                <p class="settings-help">Every route starts here. <span id="settings-shop-address"></span></p>
+                <p class="settings-help">Routes start here unless a driver has their own start. <span id="settings-shop-address"></span></p>
                 <div class="settings-add">
                     <button type="button" class="dialog-btn cancel" onclick="openShopPicker()">Set on map</button>
                     <button type="button" id="settings-shop-reset" class="dialog-btn cancel" onclick="resetShop()" hidden>Use default</button>
                 </div>
-                <label class="settings-toggle"><input type="checkbox" id="settings-return" onchange="setReturnToShop(this.checked)">Return to the shop at the end (off: the route ends at the last stop)</label>
+                <label class="settings-toggle"><input type="checkbox" id="settings-return" onchange="setReturnToShop(this.checked)">Return trip for drivers not set above, and with no driver picked (off: the route ends at the last stop)</label>
             </div>
             <div class="settings-section">
                 <h4>Route timing</h4>
@@ -2149,6 +2169,7 @@
             });
             // Shared settings (drivers, gas stop, warnings)
             db.ref(SETTINGS_PATH).on('value', snap => onSettingsFromServer(snap.val()));
+            loadRouteWatcherPoints(); // drivers' start / end points (one small read)
             listenVoiceAliases(); // taught voice phrases ready before the mic is first tapped
             updateDriverChip();
 
@@ -3645,10 +3666,11 @@
             });
             // Add origin marker for tap-order (moved when the shop changes in Settings)
             shopMarker = new google.maps.Marker({
-                position: shopPoint(),
+                position: routeStartPoint(),
                 map: map,
-                title: shopAddress() + ' (start)'
+                title: routeStartName() + ' (start)'
             });
+            updateRouteEndMarkers();
 
             // Draw the stops and route lines made before the map existed
             if (isOrderingMode || routeState.isFinalized) updateMapMarkersForOrdering();
@@ -3668,7 +3690,7 @@
             const el = document.getElementById('mini-map');
             if (!el || miniMap || !window.google || !google.maps) return;
             miniMap = new google.maps.Map(el, {
-                center: shopPoint(), zoom: 11, disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
+                center: routeStartPoint(), zoom: 11, disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
                 gestureHandling: 'none', maxZoom: MINI_MAX_ZOOM, styles: document.body.classList.contains('light-mode') ? [] : mapStyles
             });
             // One overlay draws every dot as plain HTML, so the pulse is just CSS
@@ -3805,7 +3827,7 @@
             if (grewOnly && miniStopsInView(ids)) { drawMiniDots(); return; }
             if (ids.length === 0) {
                 miniMap.setZoom(11);
-                miniMap.panTo(shopPoint());
+                miniMap.panTo(routeStartPoint());
             } else if (ids.length === 1) {
                 miniMap.setZoom(MINI_MAX_ZOOM);
                 miniMap.panTo({ lat: jobs[ids[0]].lat, lng: jobs[ids[0]].lng });
@@ -3841,8 +3863,10 @@
 
             try {
                 // Build waypoints from routeState.order
-                // Starts at the shop; ends back there, or at the last stop when "Return to the shop" is off.
-                const shopLoc = { location: { latLng: { latitude: shopPoint().lat, longitude: shopPoint().lng } } };
+                // Starts at the driver's start (the shop unless set in Settings); ends at their end point when
+                // the return trip is on, or at the last stop when it's off.
+                const shopLoc = { location: { latLng: { latitude: routeStartPoint().lat, longitude: routeStartPoint().lng } } };
+                const endLoc = { location: { latLng: { latitude: routeEndPoint().lat, longitude: routeEndPoint().lng } } };
                 const waypoints = [];
                 const seen = new Set();
                 for (let id of routeState.order) {
@@ -3860,8 +3884,8 @@
                     showAlertModal("No valid stops.");
                     return;
                 }
-                const endAtLastStop = !appSettings.returnToShop;
-                const destinationWp = endAtLastStop ? waypoints[waypoints.length - 1] : shopLoc;
+                const endAtLastStop = !routeReturns();
+                const destinationWp = endAtLastStop ? waypoints[waypoints.length - 1] : endLoc;
                 const middle = endAtLastStop ? waypoints.slice(0, -1) : waypoints;
                 const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
                     method: "POST",
@@ -3920,8 +3944,8 @@
                 const j = jobs[id];
                 return id + '@' + (j && typeof j.lat === 'number' ? j.lat.toFixed(6) + ',' + j.lng.toFixed(6) : (j ? `${j.pickup_location}, ${j.city}` : ''));
             });
-            const s = shopPoint();
-            return stops.join('|') + '#' + s.lat.toFixed(6) + ',' + s.lng.toFixed(6) + '#' + (appSettings.returnToShop ? 'back' : 'oneway');
+            const s = routeStartPoint(), e = routeEndPoint();
+            return stops.join('|') + '#' + s.lat.toFixed(6) + ',' + s.lng.toFixed(6) + '#' + (routeReturns() ? 'back@' + e.lat.toFixed(6) + ',' + e.lng.toFixed(6) : 'oneway');
         }
         // Before saving: waits for an ETA still being worked out, then works it out again only if
         // it is missing or was for a different route (no extra Google request when it's current).
@@ -4249,7 +4273,7 @@
             // Work out every leg first, then fetch them all at once (same number of
             // API calls and the same cache - just not one after another).
             const legs = [];
-            let prev = shopPoint();
+            let prev = routeStartPoint();
             for (let i = 0; i < order.length; i++) {
                 const job = jobs[order[i]];
                 if (!job || !job.lat || !job.lng) continue;
@@ -4271,8 +4295,8 @@
         async function fetchReturnRoute() {
             if (!map) return;
             const gen = ++returnRouteGen;
-            // "Return to the shop" off: the route ends at the last stop, so no line back.
-            if (!appSettings.returnToShop) {
+            // Return trip off: the route ends at the last stop, so no line back.
+            if (!routeReturns()) {
                 returnPath = null;
                 updatePolyline();
                 return;
@@ -4290,7 +4314,7 @@
                 updatePolyline();
                 return;
             }
-            const originLatLng = shopPoint();
+            const originLatLng = routeEndPoint(); // the red line goes to the driver's end point
             const lastLatLng = { lat: lastJob.lat, lng: lastJob.lng };
             let path;
             try {
@@ -4414,7 +4438,8 @@
 
         function zoomToAllWaypoints() {
             const bounds = new google.maps.LatLngBounds();
-            bounds.extend(shopPoint());
+            bounds.extend(routeStartPoint());
+            if (routeReturns()) bounds.extend(routeEndPoint());
             let hasJob = false;
             const pendingIds = Object.keys(jobs).filter(id => jobs[id].status === 'pending_pickup');
             pendingIds.forEach(id => {
@@ -4428,7 +4453,7 @@
                 if (hasJob) {
                     map.fitBounds(bounds);
                 } else {
-                    map.setCenter(shopPoint());
+                    map.setCenter(routeStartPoint());
                     map.setZoom(12);
                 }
             }
@@ -4560,7 +4585,7 @@
             const start = parseHHMM(routeState.startTime);
             if (start === null) return result;
             let t = start + gasStopMinutes();
-            let prev = shopPoint();
+            let prev = routeStartPoint();
             for (const id of routeState.order) {
                 const job = jobs[id];
                 if (!job || !job.lat || !job.lng) continue;
@@ -4577,7 +4602,7 @@
         // Fetches Google drive times for any leg of the current order that doesn't have one yet (cached)
         async function ensureLegDurations() {
             const legs = [];
-            let prev = shopPoint();
+            let prev = routeStartPoint();
             for (const id of routeState.order) {
                 const job = jobs[id];
                 if (!job || !job.lat || !job.lng) continue;
@@ -4688,7 +4713,7 @@
             if (indicator) indicator.style.display = 'block';
             try {
                 // Where he's leaving from, and when
-                let prevPoint = shopPoint();
+                let prevPoint = routeStartPoint();
                 let departMinutes = parseHHMM(routeState.startTime) + gasStopMinutes();
                 await ensureLegDurations();
                 const lastId = routeState.order[routeState.order.length - 1];
@@ -4803,7 +4828,7 @@
         // Puts a stop into the route order where it adds the least driving (straight-line), and
         // numbers the route 1, 2, 3... again. false if it can't be placed (no map spot, or already in).
         function placeStopInOrder(newId) {
-            const origin = shopPoint();
+            const origin = routeStartPoint();
             const order = routeState.order;
             const newJob = jobs[newId];
             if (!newJob || !newJob.lat || !newJob.lng || order.includes(newId)) return false;
@@ -4823,7 +4848,7 @@
             for (let i = 0; i <= live.length; i++) {
                 const prevPoint = i === 0 ? origin : pointFor(live[i - 1]);
                 // Last place: only the leg to it counts when the route ends at the last stop.
-                const nextPoint = i === live.length ? (appSettings.returnToShop ? origin : null) : pointFor(live[i]);
+                const nextPoint = i === live.length ? (routeReturns() ? routeEndPoint() : null) : pointFor(live[i]);
                 const delta = nextPoint
                     ? euclidDist(prevPoint, newPoint) + euclidDist(newPoint, nextPoint) - euclidDist(prevPoint, nextPoint)
                     : euclidDist(prevPoint, newPoint);
@@ -5029,9 +5054,9 @@
         }
         async function planAroundOpeningTimes(origin, assignedOrdered, ids) {
             const n = ids.length;
-            const shop = shopPoint();
+            const shop = routeEndPoint();
             const pts = [origin].concat(ids.map(pointFor));
-            const dests = ids.map(pointFor).concat(appSettings.returnToShop ? [shop] : []);
+            const dests = ids.map(pointFor).concat(routeReturns() ? [shop] : []);
             let mins;
             try { mins = await fetchDriveMinutesMatrix(pts, dests); }
             catch (err) { console.warn("Drive times not available, using Google's optimizer:", err); return null; }
@@ -5063,7 +5088,7 @@
                     t += STOP_SERVICE_MINUTES;
                     prev = k;
                 }
-                if (appSettings.returnToShop && path.length) drive += mins[prev][backIdx];
+                if (routeReturns() && path.length) drive += mins[prev][backIdx];
                 return { cost: drive + EARLY_MINUTE_COST * early, earlyCount };
             };
             const improve = path => {
@@ -5156,7 +5181,8 @@
                 Object.values(mapMarkers).forEach(m => { if (m.getMap()) { pick.hidden.push(m); m.setMap(null); } });
                 Object.values(pulsingMarkers).forEach(p => { if (p && p.circle && p.circle.getMap()) { pick.hiddenCircles.push(p.circle); p.circle.setMap(null); } });
                 const bounds = new google.maps.LatLngBounds();
-                bounds.extend(shopPoint());
+                bounds.extend(routeStartPoint());
+                if (routeReturns()) bounds.extend(routeEndPoint());
                 located.forEach(id => {
                     const job = jobs[id];
                     const pos = { lat: job.lat, lng: job.lng };
@@ -5268,7 +5294,7 @@
                 const assignedOrdered = routeState.order.filter(id => routeState.assignedIndices[id]);
                 const routingOrigin = assignedOrdered.length > 0
                     ? { lat: jobs[assignedOrdered[assignedOrdered.length - 1]].lat, lng: jobs[assignedOrdered[assignedOrdered.length - 1]].lng }
-                    : shopPoint();
+                    : routeStartPoint();
                 let orderedUnassigned = unassignedIds;
                 // Opening times saved for any of these stops: plan around them (see planAroundOpeningTimes).
                 const hoursStops = unassignedIds.filter(id => getOpensAtMinutes(jobs[id]) !== null);
@@ -5292,7 +5318,7 @@
                 // by road towards it.
                 let optimizeIds = unassignedIds;
                 let lastStopId = null;
-                if (!appSettings.returnToShop && unassignedIds.length > 1) {
+                if (!routeReturns() && unassignedIds.length > 1) {
                     const points = [routingOrigin].concat(unassignedIds.map(pointFor));
                     const straight = points.map(a => points.map(b => euclidDist(a, b)));
                     const openOrder = shortestOpenPath(straight).map(k => unassignedIds[k - 1]);
@@ -5302,7 +5328,7 @@
                 }
                 if (optimizeIds.length > 1) {
                     const intermediates = optimizeIds.map(id => ({ location: { latLng: { latitude: jobs[id].lat, longitude: jobs[id].lng } } }));
-                    const destinationPoint = lastStopId ? pointFor(lastStopId) : shopPoint();
+                    const destinationPoint = lastStopId ? pointFor(lastStopId) : routeEndPoint();
                     const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
                         method: "POST",
                         headers: {
@@ -5400,7 +5426,7 @@
             const job = jobs[jobId];
             if (!job || !job.lat || !job.lng) return;
 
-            const originLatLng = shopPoint();
+            const originLatLng = routeStartPoint();
             let prevLatLng;
             if (order.length === 1) {
                 prevLatLng = originLatLng;
@@ -6870,7 +6896,8 @@
                     if (isOrderingMode || routeState.isFinalized) {
                         if (routeState.order.length > 0) {
                             const bounds = new google.maps.LatLngBounds();
-                            bounds.extend(shopPoint());
+                            bounds.extend(routeStartPoint());
+                            if (routeReturns()) bounds.extend(routeEndPoint());
                             routeState.order.forEach(id => {
                                 const job = jobs[id];
                                 if (job && job.lat && job.lng) {
@@ -6879,7 +6906,7 @@
                             });
                             if (!bounds.isEmpty()) map.fitBounds(bounds);
                         } else {
-                            map.setCenter(shopPoint());
+                            map.setCenter(routeStartPoint());
                             map.setZoom(12);
                         }
                     } else {
@@ -6932,7 +6959,8 @@
         function zoomToAll() {
             if (isOrderingMode || routeState.isFinalized) {
                 const bounds = new google.maps.LatLngBounds();
-                bounds.extend(shopPoint());
+                bounds.extend(routeStartPoint());
+                if (routeReturns()) bounds.extend(routeEndPoint());
                 routeState.order.forEach(id => {
                     const job = jobs[id];
                     if (job && job.lat && job.lng) {
@@ -6940,7 +6968,7 @@
                     }
                 });
                 if (!bounds.isEmpty()) map.fitBounds(bounds);
-                else { map.setCenter(shopPoint()); map.setZoom(12); }
+                else { map.setCenter(routeStartPoint()); map.setZoom(12); }
             } else if (activePolyline) {
                 const bounds = new google.maps.LatLngBounds();
                 activePolyline.getPath().forEach(p => bounds.extend(p));
@@ -7551,6 +7579,7 @@
             else if (before.returnToShop !== appSettings.returnToShop) onReturnToShopChanged();
             if (before.searchKm !== appSettings.searchKm) refreshPlacesBounds();
             persistSettingsCache();
+            onDriverEndsChanged(); // the picked driver's start / end / return trip changed on another device
             if (document.getElementById('settings-overlay').classList.contains('is-open')) renderSettings();
             updateDriverChip();
         }
@@ -7579,6 +7608,145 @@
             if (!s) return DEFAULT_SHOP.address;
             return s.address || `${s.lat},${s.lng}`;
         }
+        // ---------- DRIVER START / END POINTS ----------
+        // Each driver can start somewhere other than the shop, end somewhere else, and have no return trip
+        // (Settings > Drivers). The points are Route Watcher's saved points (the yellow pins), read-only from
+        // developer/dispatch_dashboard/drivers/<van>/startPoints/<key> { name, lat, lng }. Route Planner keeps a
+        // copy of the picked point (id, name, lat, lng) under drivers/<driver>/startPoint and /endPoint, so a route
+        // still works when Route Watcher's list hasn't loaded; when it has, a point moved there is followed here.
+        // returnTrip: true/false per driver; missing = "Return to the shop" in Settings (the old behaviour).
+        // No driver picked: the shop and the Settings switch, as before.
+        const RW_POINTS_PATH = 'developer/dispatch_dashboard/drivers';
+        const RW_POINTS_CACHE_KEY = 'ec_route_planner_rw_points';
+        let rwPoints = (() => { try { const a = JSON.parse(localStorage.getItem(RW_POINTS_CACHE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+        let rwPointsState = rwPoints.length ? 'ok' : 'loading'; // 'loading' | 'ok' | 'error'
+        let rwPointsLoading = null;
+        // One read of Route Watcher's vehicles (small: names, colours and saved points); no live listener.
+        function loadRouteWatcherPoints() {
+            if (rwPointsLoading) return rwPointsLoading;
+            rwPointsLoading = db.ref(RW_POINTS_PATH).once('value').then(snap => {
+                const all = [];
+                const vans = snap.val() || {};
+                Object.keys(vans).forEach(vanId => {
+                    const sps = vans[vanId] && typeof vans[vanId].startPoints === 'object' ? vans[vanId].startPoints : null;
+                    if (!sps) return;
+                    Object.keys(sps).forEach(key => {
+                        const sp = sps[key];
+                        if (!sp || !isFinite(Number(sp.lat)) || !isFinite(Number(sp.lng))) return;
+                        all.push({ id: vanId + '/' + key, key: key, name: String(sp.name || 'Point').trim() || 'Point', lat: Number(sp.lat), lng: Number(sp.lng) });
+                    });
+                });
+                // Route Watcher shows the same name saved on two vans (within ~200 m) once; so does this list
+                all.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+                const out = [];
+                all.forEach(p => {
+                    if (!out.some(o => o.name.toLowerCase() === p.name.toLowerCase() && Math.abs(o.lat - p.lat) < 0.002 && Math.abs(o.lng - p.lng) < 0.003)) out.push(p);
+                });
+                out.sort((a, b) => a.name.localeCompare(b.name));
+                rwPoints = out.map(p => ({ id: p.id, name: p.name, lat: p.lat, lng: p.lng }));
+                rwPointsState = 'ok';
+                try { localStorage.setItem(RW_POINTS_CACHE_KEY, JSON.stringify(rwPoints)); } catch (e) {}
+            }).catch(err => {
+                console.warn("Couldn't read Route Watcher's saved points:", err);
+                if (!rwPoints.length) rwPointsState = 'error';
+            }).then(() => {
+                rwPointsLoading = null;
+                onDriverEndsChanged();
+                if (document.getElementById('settings-overlay').classList.contains('is-open')) renderSettings();
+            });
+            return rwPointsLoading;
+        }
+        function driverEnds(key) {
+            const d = key ? appSettings.drivers[key] : null;
+            return (d && typeof d === 'object') ? d : {};
+        }
+        // A stored point -> { lat, lng, name }, following Route Watcher when the same point moved there. null = not set.
+        function driverPointLoc(ref) {
+            if (!ref || typeof ref !== 'object' || typeof ref.lat !== 'number' || typeof ref.lng !== 'number') return null;
+            const live = ref.id ? rwPoints.find(p => p.id === ref.id) : null;
+            return live ? { lat: live.lat, lng: live.lng, name: live.name } : { lat: ref.lat, lng: ref.lng, name: String(ref.name || 'Saved point') };
+        }
+        // Where the picked driver's route starts: their start point, else the shop.
+        function routeStartPoint() {
+            const p = driverPointLoc(driverEnds(currentDriver).startPoint);
+            return p ? { lat: p.lat, lng: p.lng } : shopPoint();
+        }
+        function routeStartName() {
+            const p = driverPointLoc(driverEnds(currentDriver).startPoint);
+            return p ? p.name : shopAddress();
+        }
+        // Where the return trip (the red line) goes: their end point, else back where they started.
+        function routeEndPoint() {
+            const p = driverPointLoc(driverEnds(currentDriver).endPoint);
+            return p ? { lat: p.lat, lng: p.lng } : routeStartPoint();
+        }
+        function routeEndName() {
+            const p = driverPointLoc(driverEnds(currentDriver).endPoint);
+            return p ? p.name : routeStartName();
+        }
+        function driverReturns(key) {
+            const d = driverEnds(key);
+            return typeof d.returnTrip === 'boolean' ? d.returnTrip : appSettings.returnToShop;
+        }
+        function routeReturns() { return driverReturns(currentDriver); }
+        // Picked in Settings: '' = the shop (start) / same as start (end), else a Route Watcher point id.
+        function setDriverPoint(key, which, id) {
+            const field = which === 'end' ? 'endPoint' : 'startPoint';
+            const p = id ? rwPoints.find(x => x.id === id) : null;
+            writeSetting('drivers/' + key + '/' + field, p ? { id: p.id, name: p.name, lat: p.lat, lng: p.lng } : null);
+            if (key === currentDriver) onDriverEndsChanged();
+            renderSettings();
+        }
+        function setDriverReturn(key, on) {
+            writeSetting('drivers/' + key + '/returnTrip', !!on);
+            if (key === currentDriver) onDriverEndsChanged();
+            renderSettings();
+        }
+        // The return trip switch on the big map: the picked driver's own setting, or the Settings one with no driver.
+        function toggleReturnTrip() {
+            const on = !routeReturns();
+            if (currentDriver) writeSetting('drivers/' + currentDriver + '/returnTrip', on);
+            else writeSetting('returnToShop', on);
+            onDriverEndsChanged();
+            showToast(on ? `Return trip on: back to ${routeEndName()}` : 'Return trip off: the route ends at the last stop');
+        }
+        function updateReturnTripBtn() {
+            const btn = document.getElementById('return-trip-btn');
+            if (!btn) return;
+            const on = routeReturns();
+            btn.classList.toggle('is-on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.title = on ? `Return trip on: the red line goes back to ${routeEndName()}. Tap to turn it off.` : 'Return trip off: the route ends at the last stop. Tap to turn it on.';
+        }
+        // The start pin and the end pin on the big map follow the picked driver.
+        let endMarker = null;
+        function updateRouteEndMarkers() {
+            if (shopMarker) { shopMarker.setPosition(routeStartPoint()); shopMarker.setTitle(routeStartName() + ' (start)'); }
+            if (!map || !window.google) return;
+            const s = routeStartPoint(), e = routeEndPoint();
+            const showEnd = routeReturns() && (Math.abs(s.lat - e.lat) > 1e-6 || Math.abs(s.lng - e.lng) > 1e-6);
+            if (!showEnd) { if (endMarker) endMarker.setMap(null); return; }
+            if (!endMarker) endMarker = new google.maps.Marker({
+                icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#ef4444', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 },
+                label: { text: 'E', color: '#fff', fontSize: '11px', fontWeight: '800' }, zIndex: 5
+            });
+            endMarker.setPosition(e);
+            endMarker.setTitle(routeEndName() + ' (end)');
+            endMarker.setMap(map);
+        }
+        // The picked driver, their points or their return trip changed: move the pins, redraw the route and ETA.
+        let lastDriverEndsKey = null;
+        function onDriverEndsChanged() {
+            const s = routeStartPoint(), e = routeEndPoint();
+            const k = [s.lat, s.lng, e.lat, e.lng, routeReturns()].join(',');
+            updateReturnTripBtn();
+            updateRouteEndMarkers();
+            if (k === lastDriverEndsKey) return;
+            const first = lastDriverEndsKey === null;
+            lastDriverEndsKey = k;
+            if (!first) redrawForRouteSettings();
+        }
+
         // Address suggestions favour this many km around the shop.
         function placesBounds() {
             const c = shopPoint();
@@ -7599,13 +7767,13 @@
             if (typeof refreshAssignedMarkerTimes === 'function') refreshAssignedMarkerTimes();
         }
         function onShopSettingsChanged() {
-            if (shopMarker) { shopMarker.setPosition(shopPoint()); shopMarker.setTitle(shopAddress() + ' (start)'); }
             refreshPlacesBounds();
+            onDriverEndsChanged();
             redrawForRouteSettings();
             if (document.getElementById('settings-overlay').classList.contains('is-open')) renderSettings();
         }
         function onReturnToShopChanged() {
-            redrawForRouteSettings();
+            onDriverEndsChanged();
         }
         function setReturnToShop(on) {
             writeSetting('returnToShop', !!on);
@@ -7653,6 +7821,7 @@
 
         function openSettings() {
             listenVoiceAliases();
+            loadRouteWatcherPoints(); // fresh list of Route Watcher's saved points for the start / end boxes
             renderSettings();
             document.getElementById('settings-overlay').classList.add('is-open');
         }
@@ -8019,7 +8188,15 @@
                     <label><input type="checkbox" ${d.enabled ? 'checked' : ''} onchange="writeSetting('drivers/' + ${jsArg(d.key)} + '/enabled', this.checked)"><span>${escapeHtml(d.label)}</span></label>
                     <input type="time" value="${escapeHtml(d.start)}" aria-label="${escapeHtml(d.label)} usual start time" onchange="writeSetting('drivers/' + ${jsArg(d.key)} + '/start', this.value || null)">
                     <button type="button" class="driver-remove" aria-label="Remove ${escapeHtml(d.label)}" onclick="removeSettingsDriver(${jsArg(d.key)})">✕</button>
+                    ${driverEndsHtml(d)}
                 </div>`).join('') : '<div class="driver-empty">No drivers yet. Type a name above and tap Add.</div>';
+            const rwNote = document.getElementById('settings-rw-note');
+            if (rwNote) {
+                rwNote.textContent = rwPointsState === 'error' ? "Couldn't read Route Watcher's saved points. Check the connection and open Settings again."
+                    : rwPointsState === 'loading' ? "Loading Route Watcher's saved points..."
+                    : rwPoints.length ? '' : 'No saved points in Route Watcher yet. Add them there with the yellow pin button on its map.';
+                rwNote.hidden = !rwNote.textContent;
+            }
             setVal('settings-gas', appSettings.gasStopMinutes);
             document.getElementById('settings-shop-address').textContent = shopAddress() + (appSettings.shop ? '' : ' (default)');
             document.getElementById('settings-shop-reset').hidden = !appSettings.shop;
@@ -8033,6 +8210,28 @@
             setVal('settings-email-subject', appSettings.emailSubject);
             document.getElementById('settings-warn-duplicate').checked = appSettings.warnDuplicate;
             document.getElementById('settings-warn-other').checked = appSettings.warnOtherRoute;
+        }
+        // Start, return trip and end for one driver row. Start/End list Route Watcher's saved points.
+        function driverEndsHtml(d) {
+            const ends = driverEnds(d.key);
+            const returns = driverReturns(d.key);
+            const opts = (ref, firstLabel) => {
+                const pickedId = ref && ref.id ? ref.id : '';
+                let html = `<option value="">${escapeHtml(firstLabel)}</option>`;
+                let found = !pickedId;
+                rwPoints.forEach(p => {
+                    if (p.id === pickedId) found = true;
+                    html += `<option value="${escapeHtml(p.id)}" ${p.id === pickedId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`;
+                });
+                // Picked point not in Route Watcher's list (removed there, or not loaded yet): keep showing it
+                if (!found) html += `<option value="${escapeHtml(pickedId)}" selected>${escapeHtml(String(ref.name || 'Saved point'))}</option>`;
+                return html;
+            };
+            return `<div class="driver-ends">
+                    <label class="de-field"><span>Start</span><select aria-label="${escapeHtml(d.label)} start point" onchange="setDriverPoint(${jsArg(d.key)}, 'start', this.value)">${opts(ends.startPoint, 'Shop')}</select></label>
+                    <label class="de-return" title="The red line back at the end of the route"><input type="checkbox" ${returns ? 'checked' : ''} onchange="setDriverReturn(${jsArg(d.key)}, this.checked)"><span>Return trip</span></label>
+                    ${returns ? `<label class="de-field"><span>End</span><select aria-label="${escapeHtml(d.label)} end point" onchange="setDriverPoint(${jsArg(d.key)}, 'end', this.value)">${opts(ends.endPoint, 'Same as start')}</select></label>` : '<span class="de-oneway">Ends at the last stop</span>'}
+                </div>`;
         }
         function addSettingsDriver() {
             const input = document.getElementById('settings-driver-input');
@@ -8092,6 +8291,7 @@
             try { if (currentDriver) localStorage.setItem(CURRENT_DRIVER_KEY, currentDriver); else localStorage.removeItem(CURRENT_DRIVER_KEY); } catch (e) {}
             updateDriverChip();
             refreshListGlow();
+            onDriverEndsChanged(); // this driver's start / end / return trip
         }
         // The driver buttons above the stop form. Today's status on each: route sent today (with its
         // stop count), not sent yet, unfinished list, or nothing yet today. The picked driver is yellow.
