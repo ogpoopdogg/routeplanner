@@ -8300,7 +8300,9 @@
             if (!bar) return;
             const list = tickedDrivers();
             // Also anyone with a route saved today or an unfinished list (they used to show under All Saved Routes)
-            const extra = Object.keys(savedRoutesCache || {}).filter(k => savedRoutesCache[k] && savedRoutesCache[k].stops && isSameDay(savedRoutesCache[k].timestamp))
+            // and anyone Dispatch ("Add to a driver's list") put a stop on today: Dispatch writes only
+            // saved_routes/<driver>/stops/<id>, never the route's own timestamp, so the check above missed them
+            const extra = Object.keys(savedRoutesCache || {}).filter(k => savedRoutesCache[k] && savedRoutesCache[k].stops && (isSameDay(savedRoutesCache[k].timestamp) || dispatchStopsToday(k) > 0))
                 .concat(Object.keys(draftRoutesCache || {}).filter(k => draftRoutesCache[k] && draftRoutesCache[k].stops));
             extra.forEach(k => { if (!list.some(d => d.key === k)) list.push({ key: k, label: driverLabel(k) }); });
             // A driver picked earlier who isn't ticked in Settings any more still shows, so it's clear who's picked
@@ -8323,11 +8325,13 @@
                 if (pendingRouteSaves[d.key]) { status = 'unsent'; meta = 'Not sent'; }
                 else if (local.changed && local.n > 0) { status = 'changed'; meta = `${local.n} not saved`; }
                 else if (route && route.stops && isSameDay(route.timestamp)) { status = 'sent'; meta = `✓ Saved · ${Object.keys(route.stops).length}`; }
+                else if (dispatchStopsToday(d.key) > 0) { status = 'sent'; meta = `✓ Dispatch · ${dispatchStopsToday(d.key)}`; }
                 else if (draft && draft.stops) { status = 'draft'; meta = 'Unfinished'; }
                 else if (route && route.stops) { status = 'old'; meta = 'Last: ' + formatSavedTime(route.timestamp); }
                 const titles = {
                     changed: `${local.n} stops on this phone, not saved yet`,
-                    sent: route && route.stops ? `Route saved and sent today, ${Object.keys(route.stops).length} stops` : '',
+                    sent: route && route.stops ? (isSameDay(route.timestamp) ? `Route saved and sent today, ${Object.keys(route.stops).length} stops`
+                        : `Dispatch added ${dispatchStopsToday(d.key)} stop${dispatchStopsToday(d.key) === 1 ? '' : 's'} today (already on Route Helper)`) : '',
                     unsent: 'Saved but not sent to Route Helper yet',
                     draft: 'Unfinished list saved (route not made yet)',
                     old: `Last route saved ${formatSavedTime(route && route.timestamp)}, nothing saved today`,
@@ -8650,6 +8654,14 @@
             if (isNaN(new Date(Number(ms)).getTime())) return '';
             if (isSameDay(ms)) return brandonFormat(ms, { hour: 'numeric', minute: '2-digit' });
             return brandonFormat(ms, { month: 'short', day: 'numeric' });
+        }
+        // Stops Dispatch added to this driver's saved list today, done or not (from_dispatch, or
+        // created_by "Dispatch"; each stop has its own timestamp). Dispatch never touches the route itself.
+        function dispatchStopsToday(key) {
+            const route = savedRoutesCache && savedRoutesCache[key];
+            if (!route || !route.stops || typeof route.stops !== 'object') return 0;
+            return Object.values(route.stops).filter(s => s && (s.from_dispatch || s.created_by === 'Dispatch')
+                && isSameDay(Number(s.timestamp))).length;
         }
         function savedStopCount(key) {
             const route = savedRoutesCache && savedRoutesCache[key];
