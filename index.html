@@ -1999,6 +1999,16 @@
             if (typeof pickerMap !== 'undefined' && pickerMap) pickerMap.setOptions({ styles: mode === 'light' ? [] : mapStyles });
             if (typeof miniMap !== 'undefined' && miniMap) miniMap.setOptions({ styles: mode === 'light' ? [] : mapStyles });
         }
+        // Inside Dispatch (in a frame), Dispatch's Settings > Light or dark decides the look (Justin, 2026-12-20). It sends
+        // ec-theme on load and on every change; the shared Route Planner setting is left alone.
+        let rpThemeFromDispatch = false;
+        window.addEventListener('message', ev => {
+            const d = ev.data;
+            if (!d || typeof d !== 'object' || d.type !== 'ec-theme' || window.parent === window || ev.source !== window.parent) return;
+            rpThemeFromDispatch = true;
+            const mode = d.theme === 'light' ? 'light' : 'dark';
+            if (mode !== (document.body.classList.contains('light-mode') ? 'light' : 'dark')) applyTheme(mode);
+        });
         function toggleTheme() {
             const mode = document.body.classList.contains('light-mode') ? 'dark' : 'light';
             applyTheme(mode);
@@ -7681,7 +7691,8 @@
             appSettings = normalizeSettings(raw);
             if (!formScaleDragging) applyFormScale(appSettings.formScale);
             if (before.addPanelCollapsed !== appSettings.addPanelCollapsed) applyStopPanelCollapsed(appSettings.addPanelCollapsed);
-            if (appSettings.theme && appSettings.theme !== (document.body.classList.contains('light-mode') ? 'light' : 'dark')) applyTheme(appSettings.theme);
+            // Inside Dispatch, Dispatch's Light or dark wins over the shared setting (rpThemeFromDispatch)
+            if (!rpThemeFromDispatch && appSettings.theme && appSettings.theme !== (document.body.classList.contains('light-mode') ? 'light' : 'dark')) applyTheme(appSettings.theme);
             const shopMoved = JSON.stringify(before.shop) !== JSON.stringify(appSettings.shop);
             if (shopMoved) onShopSettingsChanged();
             else if (before.returnToShop !== appSettings.returnToShop) onReturnToShopChanged();
