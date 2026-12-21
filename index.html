@@ -2146,10 +2146,10 @@
                 .catch(err => { ecReportFailedSignIn(email, err); showAlertModal("Login Failed: " + err.message); });
         }
 
-        // Only these sign-in emails may use Route Planner (Justin, 2026-12-08). Other staff accounts
+        // Only these sign-in emails may use Route Planner (Justin, 2026-12-08; Desirae, Celeste and Gil added 2026-12-21). Other staff accounts
         // still work in Route Helper and the other E&C apps; this page alone turns them away.
         // Lower case; compared without regard to capitals or spaces.
-        const ROUTE_PLANNER_ALLOWED_EMAILS = ['justin@ec.com'];
+        const ROUTE_PLANNER_ALLOWED_EMAILS = ['justin@ec.com', 'desirae@ec.com', 'celeste@ec.com', 'gil@ec.com'];
 
         auth.onAuthStateChanged(user => {
             if (user) {
