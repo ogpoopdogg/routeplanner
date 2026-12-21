@@ -1067,20 +1067,23 @@
         #mini-map-wrap .mm-badge { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
             letter-spacing: .04em; background: rgba(11,15,25,0.78); color: #fff; pointer-events: none; }
         body.light-mode #mini-map-wrap .mm-badge { background: rgba(255,255,255,0.9); color: #111; }
-        /* Computers (wide screen, here and inside Dispatch): the map fills the whole screen behind
-           everything, and ADD TO ROUTE + ROUTE STOPS float over it as a column on the left. The page
-           still scrolls when the list is long; the map stays put. Phones are unchanged. Same test as
-           RP_DESK_MQ in the script. */
+        /* Computers (1000px+ wide, 480px+ tall, here and inside Dispatch): ONE map. The big map is always
+           on screen, filling everything right of the stop column (ADD TO ROUTE + ROUTE STOPS), with a lane
+           on the right for the floating buttons. No mini map, nothing to tap to switch maps. The page still
+           scrolls when the list is long; the map stays put. Phones are unchanged. Same test as RP_DESK_MQ. */
         @media (min-width: 1000px) and (min-height: 480px) {
-            #mini-map-wrap { position: fixed; inset: 0; z-index: 0; height: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
-            #mini-map-wrap .mm-badge { left: calc(var(--rp-col-w) + 36px); top: 84px; }
-            :root { --rp-col-w: 440px; }
-            .page, body .page { width: calc(var(--rp-col-w) + 12px); max-width: none; margin: 0; padding: 14px 0 24px 12px; position: relative; z-index: 1; pointer-events: none; }
-            .page > * { pointer-events: auto; }
-            .page > #mini-map-wrap { pointer-events: auto; }
-            #stop-panel, #eta-display, #job-list-container { position: relative; z-index: 1; box-shadow: 0 18px 40px -16px rgba(0,0,0,0.75), var(--hairline); }
+            :root { --rp-col-w: 440px; --rp-lane: 88px; }
+            #mini-map-wrap { display: none !important; }
+            .page, body .page { width: calc(var(--rp-col-w) + 12px); max-width: none; margin: 0; padding: 14px 0 24px 12px; }
             #job-list-container { margin: 12px 0 0; }
-            #eta-display { margin-top: 12px; }
+            #map-modal { top: calc(var(--rp-head, 67px) + 14px); left: calc(var(--rp-col-w) + 24px); right: var(--rp-lane); bottom: 14px; width: auto; height: auto;
+                z-index: 5; border-radius: 18px; overflow: hidden; border: 1px solid var(--border-strong); box-shadow: 0 18px 40px -16px rgba(0,0,0,0.75); animation: none; }
+            /* The map's own buttons are placed inside the map, not on the whole screen */
+            #map-modal .close-map { display: none; }
+            #map-modal .create-route-btn.map-modal-btn, #map-stop-counter, #undo-assignment-btn, #finish-early-btn,
+            #calculating-route-indicator, #first-stop-banner, #first-stop-cancel { position: absolute; }
+            #map-stop-counter { top: 14px; }
+            #first-stop-banner { top: 62px; }
         }
         /* Every stop: a steady neon green dot with one soft, slow radar ring every 2 s (no flashing or
            growing; Justin found the old flash + double rings distracting) */
@@ -1919,6 +1922,9 @@
         });
         const auth = firebase.auth();
         const db = firebase.database();
+        // Computers: one map. The big map stays on screen beside the stop column and there is no mini map
+        // (see the CSS with the same test, and showDeskMap).
+        const RP_DESK_MQ = window.matchMedia('(min-width: 1000px) and (min-height: 480px)');
 
         // Global variables
         let currentUser = null;
@@ -2163,6 +2169,7 @@
             restoreRouteState();
             updateConnectivityBanner();
             updateRoute();
+            showDeskMap(); // computers: the one map, once Google Maps is ready too
 
             // Listen for address_lookup (shared data, no change)
             db.ref('address_lookup').on('value', snap => { addressData = snap.val() || {}; renderList(); refreshAssignedMarkerTimes(); });
@@ -3675,6 +3682,7 @@
             initPlaces();
             updateUI();
             initMiniMap();
+            showDeskMap();
         }
         function ensureMainMap() {
             if (map || !(window.google && google.maps)) return;
@@ -3720,6 +3728,7 @@
         function initMiniMap() {
             const el = document.getElementById('mini-map');
             if (!el || miniMap || !window.google || !google.maps) return;
+            if (RP_DESK_MQ.matches) return; // computers use the big map only (made when the phone layout is used)
             miniMap = new google.maps.Map(el, {
                 center: routeStartPoint(), zoom: 11, disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
                 gestureHandling: 'none', maxZoom: MINI_MAX_ZOOM, styles: document.body.classList.contains('light-mode') ? [] : mapStyles
@@ -3794,17 +3803,48 @@
         }
         let miniFitKey = null, miniFitIds = [];
         // Is every stop inside the mini map, clear of the edges and the floating buttons (the fit padding)?
-        // Computers: the mini map fills the screen behind the stop column (see the CSS with the same test)
-        const RP_DESK_MQ = window.matchMedia('(min-width: 1000px) and (min-height: 480px)');
-        // The part of the mini map the stops are fitted into. Phones: a little room all round and the
-        // floating buttons on the right. Computers: also clear of the top bar and the stop column.
-        function miniPad() {
-            if (!RP_DESK_MQ.matches) return { top: 44, bottom: 34, left: 34, right: 84 };
-            const hdr = document.querySelector('header'), panel = document.getElementById('stop-panel');
-            const top = (hdr ? hdr.getBoundingClientRect().bottom : 70) + 40;
-            const left = (panel ? panel.getBoundingClientRect().right : 452) + 50;
-            return { top, bottom: 50, left, right: 110 };
+        // The part of the mini map the stops are fitted into: a little room all round, and the floating
+        // buttons on the right.
+        function miniPad() { return { top: 44, bottom: 34, left: 34, right: 84 }; }
+        // ---------- COMPUTERS: ONE MAP ----------
+        // The big map (with RE-CREATE, AUTO-OPTIMIZE, Return...) is shown as soon as Google Maps and the
+        // sign-in are both ready, and stays: nothing to tap to open it, no ✕. Stops added, removed or found
+        // on the map show on it straight away, and it zooms out only when one lands outside the view.
+        let deskMapKey = null, deskMapIds = [];
+        function placeDeskMap() {
+            const h = document.querySelector('header');
+            if (h) document.documentElement.style.setProperty('--rp-head', Math.round(h.getBoundingClientRect().height) + 'px');
         }
+        function showDeskMap() {
+            if (!RP_DESK_MQ.matches || !currentUser || !(window.google && google.maps)) return;
+            placeDeskMap();
+            if (document.getElementById('map-modal').style.display !== 'block') { deskMapKey = null; openMap(true); }
+            updateCreateRouteButton();
+            syncDeskMap();
+        }
+        function syncDeskMap() {
+            if (!map || !RP_DESK_MQ.matches || document.getElementById('map-modal').style.display !== 'block') return;
+            const ids = miniStops();
+            const key = ids.map(id => id + ':' + jobs[id].lat + ',' + jobs[id].lng).join('|');
+            if (key === deskMapKey) return;
+            const firstTime = deskMapKey === null, before = deskMapIds;
+            deskMapKey = key;
+            deskMapIds = ids;
+            if (firstTime || !ids.length) return; // openMap draws and zooms the first time
+            drawPreviewMarkers(); // no route yet: the stops with their names (a made route is redrawn by updateRoute)
+            const view = map.getBounds();
+            const otherList = !before.some(id => ids.includes(id)); // another driver picked
+            if (otherList || !view || ids.some(id => !view.contains(new google.maps.LatLng(jobs[id].lat, jobs[id].lng)))) zoomToAllWaypoints();
+        }
+        // Switching between the computer and phone layouts (window resized)
+        RP_DESK_MQ.addEventListener('change', () => {
+            if (RP_DESK_MQ.matches) { showDeskMap(); return; }
+            closeMap();
+            updateCreateRouteButton();
+            initMiniMap();
+            if (miniMap) { miniFitKey = ''; setTimeout(() => { google.maps.event.trigger(miniMap, 'resize'); updateMiniMap(); }, 50); }
+        });
+        window.addEventListener('resize', placeDeskMap);
         function miniStopsInView(ids) {
             const proj = miniOverlay && miniOverlay.getProjection();
             const el = document.getElementById('mini-map');
@@ -3815,20 +3855,6 @@
                 return pt && pt.x >= p.left && pt.x <= w - p.right && pt.y >= p.top && pt.y <= h - p.bottom;
             });
         }
-        // Centres the mini map on a spot. Computers: in the middle of the open part of the map, not
-        // behind the stop column.
-        function miniCentre(pos) {
-            if (!RP_DESK_MQ.matches) { miniMap.panTo(pos); return; }
-            const p = miniPad();
-            miniMap.setCenter(pos);
-            miniMap.panBy((p.right - p.left) / 2, (p.bottom - p.top) / 2); // the map moves the other way: the spot ends up right of centre
-        }
-        // Switching between the computer and phone layouts: fit the stops again in the new map size
-        RP_DESK_MQ.addEventListener('change', () => {
-            if (!miniMap) return;
-            miniFitKey = '';
-            setTimeout(() => { if (miniMap) { google.maps.event.trigger(miniMap, 'resize'); updateMiniMap(); } }, 50);
-        });
         function updateMiniMap() {
             // Stops without a spot yet (before the route is made they're only looked up when the big map
             // opens): look them up now, so each one lands on the mini map as soon as it's added.
@@ -3870,6 +3896,7 @@
             }
             miniKnownIds = now;
             Object.keys(miniNewIds).forEach(id => { if (!now[id]) delete miniNewIds[id]; });
+            syncDeskMap();
             if (!miniMap) return;
             // Only move the map when the stops changed. Moving it reloads map tiles, which is what made the
             // slam stutter: renderList runs this many times a second (a geocode alone saves lat and lng
@@ -3883,15 +3910,15 @@
             if (grewOnly && miniStopsInView(ids)) { drawMiniDots(); return; }
             if (ids.length === 0) {
                 miniMap.setZoom(11);
-                miniCentre(routeStartPoint());
+                miniMap.panTo(routeStartPoint());
             } else if (ids.length === 1) {
                 miniMap.setZoom(MINI_MAX_ZOOM);
-                miniCentre({ lat: jobs[ids[0]].lat, lng: jobs[ids[0]].lng });
+                miniMap.panTo({ lat: jobs[ids[0]].lat, lng: jobs[ids[0]].lng });
             } else {
                 const b = new google.maps.LatLngBounds();
                 ids.forEach(id => b.extend({ lat: jobs[id].lat, lng: jobs[id].lng }));
                 // Room on the right for the floating buttons, and a little all round
-                miniMap.fitBounds(b, miniPad()); // room for the pulsing rings (and the stop column on computers)
+                miniMap.fitBounds(b, miniPad()); // room for the pulsing rings
                 google.maps.event.addListenerOnce(miniMap, 'idle', () => { if (miniMap.getZoom() > MINI_MAX_ZOOM) miniMap.setZoom(MINI_MAX_ZOOM); });
             }
             drawMiniDots();
@@ -4477,6 +4504,13 @@
             if (startInput) startInput.type = 'text';
             if (startAnswer === null) return false;
             routeState.startTime = parseHHMM(startAnswer) !== null ? startAnswer : null;
+            // Kept as the driver's usual start time (Settings > Drivers, in the database), so it isn't asked
+            // again on this or any other device (Justin: typed it in Route Planner, then got asked inside Dispatch)
+            const drv = appSettings.drivers[currentDriver];
+            if (routeState.startTime && drv && typeof drv === 'object') {
+                writeSetting('drivers/' + currentDriver + '/start', routeState.startTime);
+                showToast(`Saved as ${driverLabel(currentDriver)}'s usual start time (Settings > Drivers).`);
+            }
             return true;
         }
 
@@ -5582,6 +5616,10 @@
                 if (!btn) return;
                 if (btn.id === 'create-route-map') {
                     btn.disabled = false;
+                    // Computers: the map is always there, so this button also makes the first route
+                    const makes = RP_DESK_MQ.matches && !isFinal && !isOrdering;
+                    btn.textContent = makes ? 'MAKE ROUTE' : 'RE-CREATE';
+                    btn.title = makes ? 'Make the route: tap the stops in order' : 'Start the route over';
                     if (!hasStops) {
                         btn.classList.remove('pulse-glow', 'active');
                     } else {
@@ -5752,11 +5790,12 @@
                     if (p.growing) { rad += 2; if (rad > 24) p.growing = false; }
                     else { rad -= 2; if (rad < 8) p.growing = true; }
                     p.circle.setRadius(rad);
-                    let op = p.circle.getFillOpacity();
+                    // Google's Circle has no get/setFillOpacity(): read and set the options (this threw every tick, so the pulse never ran)
+                    let op = Number(p.circle.get('fillOpacity'));
+                    if (!isFinite(op)) op = 0.5;
                     if (p.growing) op = Math.min(op + 0.05, 0.8);
                     else op = Math.max(op - 0.05, 0.2);
-                    p.circle.setFillOpacity(op);
-                    p.circle.setStrokeOpacity(op);
+                    p.circle.setOptions({ fillOpacity: op, strokeOpacity: op });
                     p.markerScale = p.growing ? Math.min(p.markerScale + 0.4, 13) : Math.max(p.markerScale - 0.4, 10);
                     p.marker.setIcon({
                         path: google.maps.SymbolPath.CIRCLE,
@@ -7011,6 +7050,7 @@
 
         function closeMap() {
             if (firstStopPick) finishFirstStopPick(null); // ✕ while picking the first stop = cancel
+            if (RP_DESK_MQ.matches && currentUser) return; // computers: the one map always stays
             document.getElementById('map-modal').style.display = 'none';
         }
 
