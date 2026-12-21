@@ -2184,6 +2184,7 @@
                 updateDriverChip();
                 refreshListGlow();
                 takeTypesFromSavedRoutes();
+                if (!savedRoutesSeen) { savedRoutesSeen = true; if (outsideDriver) pickDriverFromOutside(outsideDriver); }
                 // Once per page load, a few seconds in: drop Google coordinates older than 30 days
                 if (!geoPruneScheduled) { geoPruneScheduled = true; setTimeout(pruneOldRouteGeo, 5000); }
             });
@@ -8568,6 +8569,25 @@
         }
         // A driver tapped in the list. The picked driver with stops on screen just closes the list
         // (Move stops is its own button there).
+        // Opened from Dispatch's Map (Route Watcher's Build route button): show that driver's list. The first time it comes
+        // in the address (?driver=kevyn); once open, Dispatch sends a message. Waits for the sign-in and the saved routes.
+        // Their stops already on screen: nothing changes (no "move these stops" question).
+        const OUTSIDE_DRIVER_RE = /^[a-z0-9,_-]{1,60}$/;
+        let outsideDriver = (() => { try { const d = new URLSearchParams(location.search).get('driver') || ''; return OUTSIDE_DRIVER_RE.test(d) ? d : ''; } catch (e) { return ''; } })();
+        let savedRoutesSeen = false;
+        function pickDriverFromOutside(key) {
+            if (!OUTSIDE_DRIVER_RE.test(String(key || ''))) return;
+            if (!currentUser || !savedRoutesSeen || switchingDriver) { outsideDriver = key; if (switchingDriver) setTimeout(() => pickDriverFromOutside(outsideDriver), 500); return; }
+            outsideDriver = '';
+            const onScreen = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
+            if (key === currentDriver && onScreen) return;
+            tapDriverButton(key);
+        }
+        window.addEventListener('message', e => {
+            const d = e.data;
+            if (window.parent === window || e.source !== window.parent || !d || typeof d !== 'object' || d.type !== 'ec-pick-driver') return;
+            pickDriverFromOutside(d.driver);
+        });
         function pickDriverFromSheet(key) {
             closeDriverSheet();
             const onScreen = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
