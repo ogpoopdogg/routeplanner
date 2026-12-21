@@ -1252,9 +1252,6 @@
         .driver-ends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
         .driver-ends .de-field { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 0; font-weight: 600; cursor: default; }
         .driver-ends .de-field select { flex: 1; min-width: 0; min-height: 34px; padding: 4px 6px; font-size: 14px; border-radius: 8px; color: var(--text); background: var(--card); border: 1px solid var(--border-strong); }
-        .driver-ends .de-return { flex: 0 0 auto; gap: 6px; font-weight: 600; }
-        .driver-ends .de-return input[type=checkbox] { width: 18px; height: 18px; accent-color: #ef4444; }
-        .driver-ends .de-oneway { flex: 1 1 140px; font-style: italic; }
         .driver-empty { padding: 10px; font-size: 13px; color: var(--muted); }
         .settings-toggle input[type=radio], .settings-toggle input[type=checkbox] { min-height: 0; margin: 0; padding: 0; }
         .settings-toggle { display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; font-size: 14px; font-weight: 600; }
@@ -7796,6 +7793,12 @@
             if (key === currentDriver) onDriverEndsChanged();
             renderSettings();
         }
+        // Settings End box: "Last stop" = no return trip; anything else = return trip on, to that point ('' = same as start)
+        function setDriverEnd(key, value) {
+            if (value === DE_LAST) { setDriverReturn(key, false); return; }
+            writeSetting('drivers/' + key + '/returnTrip', true);
+            setDriverPoint(key, 'end', value);
+        }
         function setDriverReturn(key, on) {
             writeSetting('drivers/' + key + '/returnTrip', !!on);
             if (key === currentDriver) onDriverEndsChanged();
@@ -8310,7 +8313,9 @@
             document.getElementById('settings-warn-duplicate').checked = appSettings.warnDuplicate;
             document.getElementById('settings-warn-other').checked = appSettings.warnOtherRoute;
         }
-        // Start, return trip and end for one driver row. Start/End list Route Watcher's saved points.
+        // Start and end for one driver row, always both (Justin, 2026-12-20). Start/End list Route Watcher's saved points;
+        // End also has "Last stop (no return trip)", which is the driver's Return trip switch turned off.
+        const DE_LAST = '__last_stop';
         function driverEndsHtml(d) {
             const ends = driverEnds(d.key);
             const returns = driverReturns(d.key);
@@ -8328,8 +8333,7 @@
             };
             return `<div class="driver-ends">
                     <label class="de-field"><span>Start</span><select aria-label="${escapeHtml(d.label)} start point" onchange="setDriverPoint(${jsArg(d.key)}, 'start', this.value)">${opts(ends.startPoint, 'Shop')}</select></label>
-                    <label class="de-return" title="The red line back at the end of the route"><input type="checkbox" ${returns ? 'checked' : ''} onchange="setDriverReturn(${jsArg(d.key)}, this.checked)"><span>Return trip</span></label>
-                    ${returns ? `<label class="de-field"><span>End</span><select aria-label="${escapeHtml(d.label)} end point" onchange="setDriverPoint(${jsArg(d.key)}, 'end', this.value)">${opts(ends.endPoint, 'Same as start')}</select></label>` : '<span class="de-oneway">Ends at the last stop</span>'}
+                    <label class="de-field"><span>End</span><select aria-label="${escapeHtml(d.label)} end point" onchange="setDriverEnd(${jsArg(d.key)}, this.value)">${returns ? opts(ends.endPoint, 'Same as start') : opts(null, 'Same as start')}<option value="${DE_LAST}" ${returns ? '' : 'selected'}>Last stop (no return trip)</option></select></label>
                 </div>`;
         }
         function addSettingsDriver() {
