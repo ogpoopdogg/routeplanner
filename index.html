@@ -1251,6 +1251,9 @@
         .driver-row { flex-wrap: wrap; }
         .driver-ends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
         .driver-ends .de-field { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 0; font-weight: 600; cursor: default; }
+        /* Inside Dispatch (Justin, 2026-12-20): no mic, Teach the mic, Clear, List, Save or Delete; every change saves itself */
+        body.rp-live #mic-btn-bottom, body.rp-live #teach-btn-hdr, body.rp-live #clear-btn-float, body.rp-live #list-btn,
+        body.rp-live #save-btn-float, body.rp-live #delete-btn-float, body.rp-live .driver-btn.is-move { display: none !important; }
         .driver-ends .de-field select { flex: 1; min-width: 0; min-height: 34px; padding: 4px 6px; font-size: 14px; border-radius: 8px; color: var(--text); background: var(--card); border: 1px solid var(--border-strong); }
         .driver-empty { padding: 10px; font-size: 13px; color: var(--muted); }
         .settings-toggle input[type=radio], .settings-toggle input[type=checkbox] { min-height: 0; margin: 0; padding: 0; }
@@ -1357,6 +1360,7 @@
     </style>
 </head>
 <body>
+    <script>/* Inside Dispatch (a frame): live mode, see LIVE MODE in the script */ try { if (window.parent !== window) document.body.classList.add('rp-live'); } catch (e) {}</script>
     <!-- Login Overlay -->
     <div id="login-overlay">
         <div class="login-box">
@@ -2181,7 +2185,12 @@
                 updateDriverChip();
                 refreshListGlow();
                 takeTypesFromSavedRoutes();
-                if (!savedRoutesSeen) { savedRoutesSeen = true; if (outsideDriver) pickDriverFromOutside(outsideDriver); }
+                if (RP_LIVE) liveFromServer(); // inside Dispatch: changes from Route Helper / Dispatch show here
+                if (!savedRoutesSeen) {
+                    savedRoutesSeen = true;
+                    if (outsideDriver) pickDriverFromOutside(outsideDriver);
+                    else if (RP_LIVE && currentDriver) liveOpenDriver(currentDriver); // the driver from last time, fresh from the database
+                }
                 // Once per page load, a few seconds in: drop Google coordinates older than 30 days
                 if (!geoPruneScheduled) { geoPruneScheduled = true; setTimeout(pruneOldRouteGeo, 5000); }
             });
@@ -2529,6 +2538,7 @@
             // Refresh the driver buttons when this driver's count or "not saved" changes
             const sig = currentDriver + '|' + listStopCount(all[currentDriver]) + '|' + !!listChanged;
             if (sig !== lastDriverListSig) { lastDriverListSig = sig; updateDriverChip(); }
+            if (RP_LIVE) liveSaveSoon(); // inside Dispatch: every change goes to the driver's route
         }
         let lastDriverListSig = '';
         function forgetDriverList(key) {
@@ -6044,6 +6054,7 @@
         // opts.onWriting: called when the route is handed to the database (after any questions).
         // Resolves true once saved, false/undefined when not saved.
         async function saveCurrentRoute(opts) {
+            if (RP_LIVE) { liveSaveNow(); return true; } // inside Dispatch every change is already saved
             const onWriting = (opts && opts.onWriting) || (() => {});
             let order = [];
             let assignedIndices = {};
@@ -6425,6 +6436,7 @@
         // would replace stops on this phone. Used by the hidden saved-route pills.
         // custom: { what, load } to open something else as this driver's list (Past routes uses it)
         async function openSavedForDriver(key, isDraft, custom) {
+            if (RP_LIVE) return liveOpenSaved(key, isDraft, custom);
             // The route opens as this driver's list. Another driver's list on screen is kept on
             // this phone, so only this driver's own list can be replaced: ask first if it has stops.
             const what = custom ? custom.what : isDraft ? `unfinished list for "${key}"` : `route for "${key}"`;
@@ -8576,6 +8588,237 @@
         // Opened from Dispatch's Map (Route Watcher's Build route button): show that driver's list. The first time it comes
         // in the address (?driver=kevyn); once open, Dispatch sends a message. Waits for the sign-in and the saved routes.
         // Their stops already on screen: nothing changes (no "move these stops" question).
+
+        // ---------- LIVE MODE (inside Dispatch; Justin, 2026-12-20) ----------
+        // Inside Dispatch (this page in a frame) there is no Save: every change goes straight to the picked driver's
+        // route in the database (developer/route_planner/saved_routes/<driver>), the one Route Helper shows, and changes
+        // made there (the driver in Route Helper, a stop Dispatch added) show up here. Only what changed is written,
+        // field by field, so nothing someone else added is ever overwritten:
+        //   - a stop on screen: only its fields that differ from the database copy (new stop = the whole stop);
+        //   - a stop deleted here (it was in the copy this screen last had, and isn't on screen now): removed;
+        //   - a stop in the database this screen never had (added elsewhere): left alone, and added to the screen;
+        //   - order / numbers / route made / ETA: only when they differ, and not while numbering the stops (half a route).
+        // Opening a driver always shows their route from the database (not this device's own copy). Stops added with no
+        // driver picked join the driver picked next. Saves are a moment after the last change (and re-checked every 2 s).
+        const RP_LIVE = (() => { try { return window.parent !== window; } catch (e) { return false; } })();
+        const rpLive = { driver: '', base: {}, timer: 0, opening: false, applying: false, histTs: 0, histFor: '', names: '' };
+        const liveClone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+        // Empty-ish values count as the same (missing = null = false = 0 = '' = [] = {})
+        function liveNorm(v) {
+            if (v === undefined || v === null || v === false || v === 0 || v === '') return null;
+            if (Array.isArray(v)) return v.length ? v.map(liveNorm) : null;
+            if (typeof v === 'object') {
+                const ks = Object.keys(v);
+                if (ks.length && ks.every((k, i) => String(i) === k)) return liveNorm(ks.map(k => v[k])); // a list stored as 0, 1, 2...
+                const keys = Object.keys(v).filter(k => liveNorm(v[k]) !== null).sort();
+                if (!keys.length) return null;
+                const out = {};
+                keys.forEach(k => { out[k] = liveNorm(v[k]); });
+                return out;
+            }
+            return v;
+        }
+        const liveSame = (a, b) => JSON.stringify(liveNorm(a)) === JSON.stringify(liveNorm(b));
+        // A stop as this page stores it (plus Dispatch's fields, which this page shows but never changes)
+        const LIVE_KEEP_FIELDS = ['deliver_to', 'from_dispatch'];
+        function liveStop(job) {
+            const out = savedStopFromJob(job);
+            LIVE_KEEP_FIELDS.forEach(f => { if (job[f] !== undefined) out[f] = job[f]; });
+            return out;
+        }
+        const liveSameStop = (a, b) => liveSame(savedStopFromJob(a || {}), savedStopFromJob(b || {}));
+        function liveOnScreenIds() { return Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup'); }
+        // obj with a multi-path update applied (null removes), as Firebase will have it
+        function liveApply(obj, updates) {
+            const out = liveClone(obj || {}) || {};
+            Object.keys(updates).forEach(path => {
+                const parts = path.split('/');
+                let node = out;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    if (!node[parts[i]] || typeof node[parts[i]] !== 'object') { if (updates[path] === null) return; node[parts[i]] = {}; }
+                    node = node[parts[i]];
+                }
+                const last = parts[parts.length - 1];
+                if (updates[path] === null) delete node[last]; else node[last] = liveClone(updates[path]);
+            });
+            return out;
+        }
+        function liveSaveSoon() {
+            if (!RP_LIVE || rpLive.applying) return;
+            clearTimeout(rpLive.timer);
+            rpLive.timer = setTimeout(liveSaveNow, 600);
+        }
+        function liveSaveNow() {
+            clearTimeout(rpLive.timer);
+            if (!RP_LIVE || !currentUser || !savedRoutesSeen || rpLive.opening || rpLive.applying) return;
+            const key = rpLive.driver;
+            if (!key || key !== currentDriver) return;
+            const cur = (savedRoutesCache && savedRoutesCache[key]) || {};
+            const curStops = cur.stops || {}, baseStops = (rpLive.base && rpLive.base.stops) || {};
+            const ids = liveOnScreenIds();
+            const onScreen = new Set(ids);
+            const updates = {};
+            ids.forEach(id => {
+                const want = dbSafe(liveStop(jobs[id]));
+                const have = curStops[id];
+                if (!have) {
+                    const stop = {};
+                    Object.keys(want).forEach(f => { if (liveNorm(want[f]) !== null || f === 'status') stop[f] = want[f]; });
+                    updates['stops/' + id] = stop;
+                    return;
+                }
+                Object.keys(want).forEach(f => {
+                    if (LIVE_KEEP_FIELDS.includes(f)) return; // never changed here
+                    if (!liveSame(want[f], have[f])) updates['stops/' + id + '/' + f] = liveNorm(want[f]) === null ? null : want[f];
+                });
+            });
+            // Deleted here: it was on this screen's copy, it's still in the database, it's not on screen now
+            Object.keys(baseStops).forEach(id => { if (!onScreen.has(id) && curStops[id]) updates['stops/' + id] = null; });
+            let routeChanged = false;
+            if (!isOrderingMode) { // while numbering, the route is only half made: keep the one the driver has
+                const order = (routeState.order || []).filter(id => onScreen.has(id));
+                const ai = {};
+                Object.keys(routeState.assignedIndices || {}).forEach(id => { if (onScreen.has(id)) ai[id] = routeState.assignedIndices[id]; });
+                const fin = !!routeState.isFinalized && order.length > 0;
+                const want = {
+                    order: order.length ? order : null,
+                    assignedIndices: Object.keys(ai).length ? ai : null,
+                    isFinalized: fin,
+                    etaTotalMinutes: fin ? (Number(etaTotalMinutes) || 0) : 0,
+                    etaTotalKm: fin ? (Number(etaTotalKm) || 0) : 0,
+                    startTime: routeState.startTime || null
+                };
+                Object.keys(want).forEach(f => {
+                    if (!liveSame(want[f], cur[f])) { updates[f] = liveNorm(want[f]) === null ? (f === 'isFinalized' ? false : null) : dbSafe(want[f]); routeChanged = true; }
+                });
+            }
+            if (!Object.keys(updates).length) { if (listChanged) { rpLive.applying = true; try { listIsClean(); } finally { rpLive.applying = false; } } return; }
+            updates.timestamp = Date.now();
+            updates.driverUsername = key;
+            const label = savedRouteLabel(key);
+            if (cur.label !== label) updates.label = label;
+            // What the database will hold: this screen's copy from now on (our own change coming back changes nothing)
+            const next = liveApply(cur, updates);
+            rpLive.base = liveClone(next);
+            db.ref('developer/route_planner/saved_routes/' + key).update(updates)
+                .then(() => {
+                    if (currentDriver === key) { rpLive.applying = true; try { listIsClean(); } finally { rpLive.applying = false; } }
+                })
+                .catch(err => showToast(`Couldn't save ${label}'s route: ${(err && err.message) || 'no connection'}. It will try again.`, true));
+            // The driver's contact list (same lines as the List button), when the names changed
+            const names = getCurrentStopNames();
+            const namesSig = key + '|' + names.join('\n');
+            if (namesSig !== rpLive.names) {
+                rpLive.names = namesSig;
+                safeSet(db.ref('developer/route_planner/contact_lists/' + key), { names: names, count: names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: key })
+                    .catch(err => console.warn('Contact list save failed:', err));
+            }
+            // A dated copy for Route Watcher's Compare view, once the route is made: one per driver per visit, kept up to date
+            if (routeChanged && next.isFinalized && next.order && next.order.length) liveSaveHistory(key, next);
+        }
+        function liveSaveHistory(key, route) {
+            if (rpLive.histFor !== key || !rpLive.histTs) { rpLive.histFor = key; rpLive.histTs = Date.now(); }
+            const entry = liveClone(route);
+            entry.timestamp = rpLive.histTs;
+            try {
+                const located = (route.order || []).filter(id => jobs[id] && jobs[id].lat && jobs[id].lng).length;
+                if (forwardSegments.length > 0 && forwardSegments.length === located && window.google && google.maps && google.maps.geometry) {
+                    const pts = [];
+                    forwardSegments.forEach(seg => (seg || []).forEach(pt => {
+                        const lat = typeof pt.lat === 'function' ? pt.lat() : Number(pt.lat);
+                        const lng = typeof pt.lng === 'function' ? pt.lng() : Number(pt.lng);
+                        if (isFinite(lat) && isFinite(lng)) pts.push(new google.maps.LatLng(lat, lng));
+                    }));
+                    if (pts.length > 1) entry.path = google.maps.geometry.encoding.encodePath(pts);
+                }
+            } catch (e) { console.warn('Route history path skipped:', e); }
+            safeSet(db.ref('developer/route_planner/route_history/' + key + '/' + rpLive.histTs), dbSafe(entry)).catch(err => console.warn('Route history save failed:', err));
+        }
+        // The database changed (any driver): bring this driver's changes from elsewhere onto the screen
+        function liveFromServer() {
+            const key = rpLive.driver;
+            if (!key || key !== currentDriver || rpLive.opening) return;
+            const cur = (savedRoutesCache && savedRoutesCache[key]) || {};
+            const base = rpLive.base || {};
+            const cs = cur.stops || {}, bs = base.stops || {};
+            let changed = false, removed = false;
+            Object.keys(cs).forEach(id => {
+                if (!cs[id] || typeof cs[id] !== 'object') return;
+                if (!bs[id]) { if (!jobs[id]) { jobs[id] = liveClone(cs[id]); changed = true; } } // added elsewhere
+                else if (!liveSameStop(cs[id], bs[id]) || !liveSame(cs[id].deliver_to, bs[id].deliver_to)) {
+                    // changed elsewhere: taken, unless it was also changed here and not saved yet (then this screen's wins)
+                    if (jobs[id] && liveSameStop(jobs[id], bs[id])) { jobs[id] = Object.assign({}, jobs[id], liveClone(cs[id])); changed = true; }
+                }
+            });
+            Object.keys(bs).forEach(id => { if (!cs[id] && jobs[id]) { delete jobs[id]; changed = removed = true; } }); // deleted elsewhere
+            const routeMoved = !liveSame(cur.order, base.order) || !liveSame(cur.assignedIndices, base.assignedIndices) || !!cur.isFinalized !== !!base.isFinalized;
+            if (routeMoved && !isOrderingMode) {
+                routeState.order = (Array.isArray(cur.order) ? cur.order : (cur.order && typeof cur.order === 'object' ? Object.values(cur.order) : [])).filter(id => jobs[id]);
+                routeState.assignedIndices = liveClone(cur.assignedIndices || {});
+                routeState.isFinalized = !!cur.isFinalized && routeState.order.length > 0;
+                etaTotalMinutes = Number(cur.etaTotalMinutes) || 0;
+                etaTotalKm = Number(cur.etaTotalKm) || 0;
+                etaKey = etaTotalMinutes > 0 ? etaOrderKey() : '';
+                changed = true;
+            } else if (removed && routeState.order.length) {
+                const keep = routeState.order.filter(id => jobs[id]);
+                if (keep.length !== routeState.order.length) renumberRouteOrder();
+            }
+            rpLive.base = liveClone(cur);
+            if (!changed) return;
+            rpLive.applying = true;
+            try {
+                persistJobsCache();
+                renderList();
+                if (map) { updateMapMarkersForOrdering(); redrawRouteFromCurrentState(); }
+                updateCreateRouteButton();
+                updateOrderingOverlays();
+            } finally { rpLive.applying = false; }
+            liveSaveSoon(); // e.g. numbers closed up after a stop was deleted elsewhere
+        }
+        // Picking a driver inside Dispatch: their route from the database. Stops on screen with no driver picked join them.
+        async function liveOpenDriver(key) {
+            if (!key) return;
+            if (rpLive.driver && rpLive.driver === currentDriver) liveSaveNow(); // the last driver's change first
+            const extra = {};
+            if (!currentDriver) liveOnScreenIds().forEach(id => { extra[id] = jobs[id]; });
+            const route = (savedRoutesCache && savedRoutesCache[key]) || null;
+            rpLive.driver = '';
+            rpLive.opening = true;
+            try {
+                if (route && route.stops && Object.keys(route.stops).length) applySavedRoute(key, liveClone(route));
+                else { setCurrentDriver(key); showListOnScreen(null); listIsClean(); }
+            } finally { rpLive.opening = false; }
+            rpLive.driver = key;
+            rpLive.base = liveClone(route || {});
+            rpLive.names = '';
+            const added = Object.keys(extra).filter(id => !jobs[id]);
+            if (added.length) {
+                added.forEach(id => { jobs[id] = extra[id]; });
+                persistJobsCache();
+                updateRoute();
+                showToast(`Added ${added.length} stop${added.length === 1 ? '' : 's'} to ${driverLabel(key)}'s route.`);
+            }
+            liveSaveSoon();
+        }
+        // Saved-route pills / Past routes inside Dispatch
+        async function liveOpenSaved(key, isDraft, custom) {
+            if (custom) { // an older save: it becomes the driver's route right away
+                if (!(await showConfirmModal(`Open the ${custom.what}? It replaces ${savedRouteLabel(key)}'s route in Route Helper right away.`))) return;
+                await liveOpenDriver(key);
+                custom.load();
+                return;
+            }
+            await liveOpenDriver(key);
+            if (!isDraft) return;
+            // An unfinished list: its stops join the driver's route (not numbered yet)
+            const draft = draftRoutesCache && draftRoutesCache[key];
+            const stops = (draft && draft.stops) || {};
+            const add = Object.keys(stops).filter(id => !jobs[id] && stops[id] && typeof stops[id] === 'object');
+            add.forEach(id => { jobs[id] = liveClone(stops[id]); });
+            if (add.length) { persistJobsCache(); updateRoute(); showToast(`Added ${add.length} stop${add.length === 1 ? '' : 's'} from the unfinished list.`); }
+        }
+        if (RP_LIVE) setInterval(() => { if (rpLive.driver && rpLive.driver === currentDriver) liveSaveNow(); }, 2000);
         const OUTSIDE_DRIVER_RE = /^[a-z0-9,_-]{1,60}$/;
         let outsideDriver = (() => { try { const d = new URLSearchParams(location.search).get('driver') || ''; return OUTSIDE_DRIVER_RE.test(d) ? d : ''; } catch (e) { return ''; } })();
         let savedRoutesSeen = false;
@@ -8584,7 +8827,7 @@
             if (!currentUser || !savedRoutesSeen || switchingDriver) { outsideDriver = key; if (switchingDriver) setTimeout(() => pickDriverFromOutside(outsideDriver), 500); return; }
             outsideDriver = '';
             const onScreen = Object.keys(jobs).some(id => jobs[id] && jobs[id].status === 'pending_pickup');
-            if (key === currentDriver && onScreen) return;
+            if (key === currentDriver && onScreen && (!RP_LIVE || rpLive.driver === key)) return;
             tapDriverButton(key);
         }
         window.addEventListener('message', e => {
@@ -8629,6 +8872,11 @@
         // If nothing is kept on this phone for them, their saved route opens (one tap, no hold menu).
         async function tapDriverButton(key) {
             if (switchingDriver) return;
+            if (RP_LIVE) { // inside Dispatch: the driver's route straight from the database (nothing to save first)
+                switchingDriver = true;
+                try { await liveOpenDriver(key); } finally { switchingDriver = false; }
+                return;
+            }
             if (key === currentDriver) {
                 // Their list on screen is empty: open their saved route
                 const onScreen = Object.keys(jobs).filter(id => jobs[id] && jobs[id].status === 'pending_pickup').length;
@@ -8743,6 +8991,7 @@
             if (bar) bar.addEventListener('contextmenu', e => { if (e.target.closest('.driver-btn[data-key]')) e.preventDefault(); });
         }
         function warnSentToday(key) {
+            if (RP_LIVE) return; // inside Dispatch nothing is "replaced on save": changes save as they're made
             const route = savedRoutesCache && savedRoutesCache[key];
             if (route && route.stops && isSameDay(route.timestamp) && getContactListDriver() !== key) {
                 showToast(`${driverLabel(key)} already has a route sent today (${savedStopCount(key)} stops, ${formatSavedTime(route.timestamp)}). Saving will replace it.`, false, { duration: 7000 });
