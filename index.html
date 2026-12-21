@@ -423,6 +423,21 @@
         .job-name { font-weight: 700; font-size: 12.75px; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; color: var(--text); }
         .job-address { margin-top: 1px; font-size: 10.75px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
         .job-unit { display: inline-block; padding: 0 4px; border-radius: 4px; background: rgba(255, 209, 0, .22); color: var(--text, inherit); font-weight: 700; }
+        /* Deliver to (jobs dispatch added) and one card for several jobs at the same stop */
+        .job-deliver { margin-top: 2px; font-size: 10.75px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+        .job-deliver-label { font-weight: 800; color: var(--accent); }
+        body.light-mode .job-deliver-label { color: #8a6d00; }
+        .job-group { align-items: flex-start; }
+        .job-group > .drag-grip, .job-group > .job-number, .job-group > .job-group-count { margin-top: 4px; }
+        .job-group-count { flex-shrink: 0; width: 34px; height: 42px; margin: 0 4px 0 0; display: flex; align-items: center; justify-content: center; border-radius: 10px;
+            font-size: 15px; font-weight: 800; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-ring); font-variant-numeric: tabular-nums; }
+        .job-lines { margin-top: 5px; display: flex; flex-direction: column; gap: 4px; }
+        .job-line { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--border); }
+        .job-line .job-type-toggle { width: 26px; height: 30px; margin: 0; border-radius: 8px; font-size: 13px; }
+        .job-line .job-type-toggle.type-both { font-size: 11px; }
+        .job-line-text { flex: 1; min-width: 0; }
+        .job-line-num { font-size: 10.75px; font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+        .job-line .job-deliver { margin-top: 0; }
         .customer-label-soft { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .75; }
         .star-icon { width: 24px; height: 24px; cursor: pointer; fill: none; stroke: var(--accent); stroke-width: 2; z-index: 2; }
         .star-icon.active { fill: var(--accent); }
@@ -2563,7 +2578,7 @@
             hideUndoAdd();
             jobs = list.jobs && typeof list.jobs === 'object' ? list.jobs : {};
             pendingJobIds = {};
-            routeState.order = Array.isArray(list.order) ? list.order.filter(id => jobs[id]) : [];
+            routeState.order = uniqueIds(list.order).filter(id => jobs[id]);
             routeState.assignedIndices = list.assignedIndices || {};
             routeState.isFinalized = !!list.isFinalized && routeState.order.length > 0;
             routeState.autoOptimized = !!list.autoOptimized;
@@ -2987,9 +3002,95 @@
         // Numbers every stop in the route order 1, 2, 3... (stops not in the order keep no number)
         function renumberRouteOrder() {
             const numbers = {};
-            routeState.order = routeState.order.filter(id => jobs[id]);
+            routeState.order = uniqueIds(routeState.order).filter(id => jobs[id]);
             routeState.order.forEach((id, i) => { numbers[id] = i + 1; });
             routeState.assignedIndices = numbers;
+        }
+
+        // A route order with each stop once (Justin's list showed 3 jobs twice: numbers 1,3,2,1,2,3).
+        // Takes an array, or the object Firebase can hand back for one.
+        function uniqueIds(list) {
+            const arr = Array.isArray(list) ? list : (list && typeof list === 'object' ? Object.values(list) : []);
+            const seen = new Set(), out = [];
+            arr.forEach(id => {
+                if (id === null || id === undefined || id === '') return;
+                const k = String(id);
+                if (!seen.has(k)) { seen.add(k); out.push(k); }
+            });
+            return out;
+        }
+
+        // ---------- ONE STOP, SEVERAL JOBS ----------
+        // Each job is its own waybill and keeps its own record, route place and number (nothing is saved
+        // differently). In a made route, jobs for the same customer at the same place, one right after the
+        // other, are SHOWN as one stop: one number and one card, with a line per job (its own P/D and Deliver to).
+        // Same place = same name (any capitals) and within SAME_STOP_METERS, or the same address and city
+        // when one has no map spot. Not while numbering on the map.
+        const SAME_STOP_METERS = 40;
+        function stopTextKey(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+        function stopHasSpot(job) {
+            return !!job && job.lat !== null && job.lat !== undefined && job.lng !== null && job.lng !== undefined &&
+                isFinite(Number(job.lat)) && isFinite(Number(job.lng)) && !(Number(job.lat) === 0 && Number(job.lng) === 0);
+        }
+        function stopMetersApart(a, b) {
+            const R = 6371000, rad = Math.PI / 180;
+            const dLat = (Number(b.lat) - Number(a.lat)) * rad, dLng = (Number(b.lng) - Number(a.lng)) * rad;
+            const h = Math.sin(dLat / 2) ** 2 + Math.cos(Number(a.lat) * rad) * Math.cos(Number(b.lat) * rad) * Math.sin(dLng / 2) ** 2;
+            return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+        }
+        function sameStopPlace(a, b) {
+            if (!a || !b) return false;
+            const name = stopTextKey(a.name);
+            if (!name || name !== stopTextKey(b.name)) return false;
+            if (stopHasSpot(a) && stopHasSpot(b)) return stopMetersApart(a, b) <= SAME_STOP_METERS;
+            const addr = stopTextKey(a.pickup_location);
+            return !!addr && addr === stopTextKey(b.pickup_location) && stopTextKey(a.city) === stopTextKey(b.city);
+        }
+        // Ids in route order -> [[id, id], [id], ...]: same-place jobs next to each other share a group
+        function groupStopIds(ids) {
+            const groups = [];
+            ids.forEach(id => {
+                const last = groups[groups.length - 1];
+                if (last && sameStopPlace(jobs[last[0]], jobs[id])) last.push(id);
+                else groups.push([id]);
+            });
+            return groups;
+        }
+        // id -> { num, ids } for the numbered stops of a made route, only when at least one stop has
+        // more than one job (otherwise the numbers stay exactly as they are). {} = nothing shared.
+        function stopGroupOf() {
+            if (!routeState.isFinalized || isOrderingMode) return {};
+            const ordered = uniqueIds(routeState.order).filter(id => jobs[id] && jobs[id].status === 'pending_pickup' && routeState.assignedIndices[id]);
+            const groups = groupStopIds(ordered);
+            if (!groups.some(g => g.length > 1)) return {};
+            const out = {};
+            groups.forEach((g, i) => g.forEach(id => { out[id] = { num: i + 1, ids: g }; }));
+            return out;
+        }
+        // The number shown for a job: its stop's number when jobs share a stop, otherwise its own
+        function shownStopNumber(id, groups) {
+            const g = (groups || stopGroupOf())[id];
+            return g ? g.num : (routeState.assignedIndices[id] || null);
+        }
+        // Deliver to (dispatch's "Add to a driver's list" saves deliver_to { name, address, city, unit } on each job)
+        function deliverToText(job) {
+            const d = job && job.deliver_to;
+            if (!d || typeof d !== 'object') return '';
+            const name = String(d.name || '').trim();
+            const where = [d.address, d.unit, d.city].map(v => String(v || '').trim()).filter(Boolean).join(', ');
+            return [name, where].filter(Boolean).join(', ');
+        }
+        function deliverToHtml(job) {
+            const d = job && job.deliver_to;
+            if (!deliverToText(job)) return '';
+            const name = String(d.name || '').trim();
+            const where = [d.address, d.unit, d.city].map(v => String(v || '').trim()).filter(Boolean).join(', ');
+            return `<div class="job-deliver"><span class="job-deliver-label">Deliver to:</span> ${name ? `<b>${escapeHtml(name)}</b>` : ''}${name && where ? ', ' : ''}${escapeHtml(where)}</div>`;
+        }
+        // The job ids a list card stands for (one, or every job at a shared stop)
+        function cardJobIds(el) {
+            if (!el || !el.dataset) return [];
+            return el.dataset.ids ? el.dataset.ids.split(' ').filter(Boolean) : (el.dataset.id ? [el.dataset.id] : []);
         }
 
         async function clearAllJobs() {
@@ -3178,14 +3279,24 @@
             let displayOrder = [];
             const assignedIds = Object.keys(routeState.assignedIndices);
             // Ensure assignedIds are in the order they appear in routeState.order
-            const orderedAssigned = routeState.order.filter(id => assignedIds.includes(id));
+            const orderedAssigned = uniqueIds(routeState.order).filter(id => assignedIds.includes(id));
             const unassigned = pendingIds.filter(id => !assignedIds.includes(id));
             displayOrder = orderedAssigned.concat(unassigned);
 
+            // Jobs at the same place share one card (see stopGroupOf)
+            const groups = stopGroupOf();
+            const shown = new Set();
             let html = '';
             displayOrder.forEach(id => {
-                if (!jobs[id]) return;
-                const number = routeState.assignedIndices[id] || null;
+                if (!jobs[id] || shown.has(id)) return;
+                const g = groups[id];
+                if (g && g.ids.length > 1) {
+                    g.ids.forEach(x => shown.add(x));
+                    html += stopGroupCardHtml(g.ids, g.num, routeState.isFinalized);
+                    return;
+                }
+                shown.add(id);
+                const number = shownStopNumber(id, groups);
                 html += stopCardHtml(id, number !== null ? number : '-', false, routeState.isFinalized);
             });
             container.innerHTML = html;
@@ -3213,7 +3324,42 @@
                         <div class="job-info">
                             <div class="job-name">${escapeHtml(job.name || 'No name')}</div>
                             <div class="job-address">${escapeHtml(job.pickup_location || '')}, ${escapeHtml(job.city || '')}${stopUnit(job, contactEntry) ? ` <span class="job-unit">${escapeHtml(stopUnit(job, contactEntry))}</span>` : ''}</div>
+                            ${deliverToHtml(job)}
                             <div class="job-eta" data-eta-id="${escapeHtml(id)}" hidden></div>
+                        </div>
+                    </div>
+                `;
+        }
+        // One card for several jobs at the same stop: name and address once, "×N" where P/D goes, then one
+        // line per job with its own P/D button and Deliver to. Dragging moves the whole stop; holding a job's
+        // line deletes only that job.
+        function stopGroupCardHtml(ids, numberText, canDrag) {
+            const first = jobs[ids[0]];
+            const contactEntry = getContactEntry(first.name);
+            const contactNotes = (contactEntry && contactEntry.notes) || {};
+            const hasNote = Object.values(contactNotes).some(n => n && n.text && !n.deleted);
+            const unit = stopUnit(first, contactEntry);
+            const lines = ids.map((id, k) => {
+                const job = jobs[id];
+                const type = stopType(job);
+                const typeLabel = type === 'both' ? 'Pickup and delivery' : (type === 'pickup' ? 'Pickup' : 'Delivery');
+                return `<div class="job-line" data-id="${escapeHtml(id)}">
+                                <button type="button" class="job-type-toggle type-${type}" onclick="event.stopPropagation(); cycleStopType(${jsArg(id)})" aria-label="Job ${k + 1}: ${typeLabel}. Tap to switch" title="${typeLabel} (tap to switch)">${type === 'both' ? '<span>P</span><span>D</span>' : (type === 'pickup' ? 'P' : 'D')}</button>
+                                <div class="job-line-text"><span class="job-line-num">Job ${k + 1}</span>${deliverToHtml(job)}</div>
+                            </div>`;
+            }).join('');
+            return `
+                    <div class="job-item job-group" data-id="${escapeHtml(ids[0])}" data-ids="${escapeHtml(ids.join(' '))}">
+                        ${canDrag ? `<span class="drag-grip" aria-label="Drag to move this stop" title="Drag to move">
+                            <svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+                        </span>` : ''}
+                        <span class="job-number${hasNote ? ' has-note' : ''}" onclick="event.stopPropagation(); openStaticNote(${jsArg(ids[0])})">${escapeHtml(numberText)}</span>
+                        <span class="job-group-count" title="${ids.length} jobs at this stop" aria-label="${ids.length} jobs at this stop">×${ids.length}</span>
+                        <div class="job-info">
+                            <div class="job-name">${escapeHtml(first.name || 'No name')}</div>
+                            <div class="job-address">${escapeHtml(first.pickup_location || '')}, ${escapeHtml(first.city || '')}${unit ? ` <span class="job-unit">${escapeHtml(unit)}</span>` : ''}</div>
+                            <div class="job-eta" data-eta-id="${escapeHtml(ids[0])}" hidden></div>
+                            <div class="job-lines">${lines}</div>
                         </div>
                     </div>
                 `;
@@ -3226,13 +3372,17 @@
             const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
             item.addEventListener('pointerdown', e => {
                 if (e.button > 0 || e.target.closest('.drag-grip, .job-type-toggle, .job-number')) return;
+                // A shared stop: hold a job's line to delete that job (holding the name does nothing)
+                const line = e.target.closest('.job-line');
+                const holdId = line ? line.dataset.id : (item.dataset.ids ? '' : item.dataset.id);
+                if (!holdId) return;
                 startX = e.clientX; startY = e.clientY;
                 cancel();
                 timer = setTimeout(() => {
                     timer = null;
                     stopHoldGuardUntil = Date.now() + 800;
                     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (err) {} }
-                    if (item.dataset.id) deleteJob(item.dataset.id);
+                    deleteJob(holdId);
                 }, STOP_HOLD_MS);
             });
             item.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel(); });
@@ -3333,7 +3483,7 @@
             card.style.top = rect.top + 'px';
             document.body.appendChild(card);
             dragState = { card, placeholder, list, id: card.dataset.id, offsetY: e.clientY - rect.top, y: e.clientY, pointerId: e.pointerId, raf: 0,
-                startOrder: Array.from(list.querySelectorAll('.job-item, .job-placeholder')).map(el => el === placeholder ? card.dataset.id : el.dataset.id) };
+                startOrder: Array.from(list.querySelectorAll('.job-item, .job-placeholder')).flatMap(el => cardJobIds(el === placeholder ? card : el)) };
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
             document.addEventListener('pointermove', moveStopDrag, { passive: false });
             document.addEventListener('pointerup', endStopDrag);
@@ -3392,7 +3542,7 @@
             placeholder.remove();
             dragState = null;
             dragClickGuardUntil = Date.now() + 400;
-            const newOrder = Array.from(list.querySelectorAll('.job-item')).map(el => el.dataset.id).filter(id => jobs[id]);
+            const newOrder = uniqueIds(Array.from(list.querySelectorAll('.job-item')).flatMap(cardJobIds)).filter(id => jobs[id]);
             const changed = newOrder.join('|') !== startOrder.filter(id => jobs[id]).join('|');
             if (changed) applyDraggedOrder(newOrder);
             else renderList(); // put the numbers back
@@ -4488,6 +4638,13 @@
 
                 if (!(await askStartTime())) return;
 
+                // Starting to number from scratch: an order left over with no numbers (e.g. a route that
+                // came back not made) must not stay in front of the new taps
+                if (!routeState.isFinalized) {
+                    routeState.order = uniqueIds(routeState.order).filter(id => jobs[id] && routeState.assignedIndices[id]);
+                    renumberRouteOrder();
+                }
+
                 // Enter ordering mode
                 isOrderingMode = true;
                 // Clear any auto-optimized polyline
@@ -4579,10 +4736,13 @@
                 return;
             }
 
-            const assignedIds = Object.keys(routeState.assignedIndices);
-            const nextNumber = assignedIds.length + 1;
-            routeState.assignedIndices[jobId] = nextNumber;
+            // Each stop once in the order, and only numbered stops in it while numbering. A leftover order
+            // with no numbers used to stay in front of the taps: 3 jobs tapped X, Z, Y on top of an old
+            // order X, Y, Z gave X, Y, Z, X, Z, Y, shown as 1, 3, 2, 1, 2, 3 (Justin's screenshot).
+            routeState.order = uniqueIds(routeState.order).filter(id => id !== jobId && jobs[id] && routeState.assignedIndices[id]);
             routeState.order.push(jobId);
+            renumberRouteOrder();
+            const nextNumber = routeState.assignedIndices[jobId];
 
             // Remove pulsing if any
             if (pulsingMarkers[jobId]) {
@@ -4755,16 +4915,18 @@
             refreshListArrivals();
             if (!map) return;
             const arrivals = computeArrivalTimes();
-            routeState.order.forEach(id => {
+            const groups = stopGroupOf();
+            uniqueIds(routeState.order).forEach(id => {
                 const marker = mapMarkers[id];
                 const job = jobs[id];
-                const number = routeState.assignedIndices[id];
+                const number = routeState.assignedIndices[id] ? shownStopNumber(id, groups) : null;
                 if (!marker || !job || !number) return;
                 const arrival = arrivals[id];
                 const early = isArrivalEarly(job, arrival);
                 const timeText = typeof arrival === 'number' ? ' · ' + formatMinutes(arrival) : '';
+                const many = groups[id] && groups[id].ids.length > 1 ? ' ×' + groups[id].ids.length : '';
                 marker.setLabel({
-                    text: `${number}. ${job.name || ''}${timeText}`,
+                    text: `${number}. ${job.name || ''}${many}${timeText}`,
                     color: early ? '#EF4444' : (routeState.isFinalized ? '#00b32d' : '#10B981'),
                     fontWeight: 'bold',
                     fontSize: '12px',
@@ -5681,16 +5843,21 @@
 
             const isFinal = routeState.isFinalized;
             const isOrdering = isOrderingMode;
+            // Jobs sharing a stop: one pin (the stop's first job) with the stop's number and "×N"
+            const groups = stopGroupOf();
 
             pendingJobs.forEach(id => {
                 const job = jobs[id];
                 const lat = job.lat;
                 const lng = job.lng;
                 if (!lat || !lng) return;
+                const group = groups[id];
+                if (group && group.ids[0] !== id) return;
 
-                const number = routeState.assignedIndices[id] || null;
+                const number = routeState.assignedIndices[id] ? shownStopNumber(id, groups) : null;
                 const isAssigned = number !== null;
-                let labelText = isAssigned ? `${number}. ${job.name || ''}` : job.name || '';
+                const many = group && group.ids.length > 1 ? ' ×' + group.ids.length : '';
+                let labelText = isAssigned ? `${number}. ${job.name || ''}${many}` : job.name || '';
 
                 let marker;
                 if (isFinal) {
@@ -6026,7 +6193,7 @@
                 if (!(await showConfirmModal(`${label} already has an unfinished list (${n} stop${n === 1 ? '' : 's'}). Replace it with this one?`))) return;
             }
             const stops = {};
-            ids.forEach(id => { stops[id] = savedStopFromJob(jobs[id]); });
+            ids.forEach(id => { stops[id] = liveStop(jobs[id]); }); // keeps dispatch's Deliver to
             const draft = {
                 label: label,
                 timestamp: Date.now(),
@@ -6080,8 +6247,8 @@
                 // Route not made yet: save the list as it is, to finish later.
                 return saveUnfinishedList(onWriting);
             }
-            // Copies, so later changes to the list on screen don't change what this save sent
-            order = order.slice();
+            // Copies, so later changes to the list on screen don't change what this save sent (each stop once)
+            order = uniqueIds(order);
             assignedIndices = Object.assign({}, assignedIndices);
 
             if (order.length === 0) {
@@ -6102,7 +6269,7 @@
                 );
                 if (choice !== 0) return;
                 await placeUnnumberedStops(unnumbered);
-                order = routeState.order.slice();
+                order = uniqueIds(routeState.order);
                 assignedIndices = Object.assign({}, routeState.assignedIndices);
             }
 
@@ -6134,7 +6301,7 @@
             const stopsObj = {};
             order.forEach(id => {
                 const job = jobs[id];
-                if (job) stopsObj[id] = savedStopFromJob(job);
+                if (job) stopsObj[id] = liveStop(job); // keeps dispatch's Deliver to (deliver_to, from_dispatch)
             });
 
             if (Object.keys(stopsObj).length === 0) return;
@@ -6153,8 +6320,7 @@
             });
 
             // This driver's contact list (same lines as the List button), saved with the route
-            const contactNames = getCurrentStopNames();
-            const contactList = { names: contactNames, count: contactNames.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: username };
+            const contactList = contactListRecord(username);
 
             // Stash locally before writing, for the same reason addJob does -
             // set() only resolves on server ack, and a dropped connection between
@@ -6495,7 +6661,7 @@
                 // The list on screen stays kept under its own driver; this route becomes this driver's list
                 setCurrentDriver(key);
                 const stopsObj = data.stops;
-                const order = data.order || Object.keys(stopsObj);
+                const order = data.order ? uniqueIds(data.order) : Object.keys(stopsObj);
                 const assignedIndices = data.assignedIndices || {};
                 const isFinalized = data.isFinalized || false;
                 const etaMin = data.etaTotalMinutes || 0;
@@ -6795,18 +6961,42 @@
         let contactListWakeLock = null;
 
         function getCurrentStopNames() {
+            return currentStopList().names;
+        }
+        // The List button's lines, one per stop ("1) AAA Bobcat ×2" when jobs share a stop), and for Route Watcher's
+        // Stop List one entry per line: { jobs, deliver: [Deliver to of each job], lat, lng, city } (saved as contact_lists/<driver>.stops)
+        function currentStopList() {
             const pendingIds = Object.keys(jobs).filter(id => jobs[id].status === 'pending_pickup');
             let orderIds = pendingIds;
             if (isOrderingMode || routeState.isFinalized) {
                 const assignedIds = Object.keys(routeState.assignedIndices);
-                const orderedAssigned = routeState.order.filter(id => assignedIds.includes(id));
+                const orderedAssigned = uniqueIds(routeState.order).filter(id => assignedIds.includes(id) && jobs[id]);
                 const unassigned = pendingIds.filter(id => !assignedIds.includes(id));
                 orderIds = orderedAssigned.concat(unassigned);
             }
-            return orderIds.map((id, index) => {
-                const name = (jobs[id] && jobs[id].name) ? jobs[id].name : 'No name';
-                return (index + 1) + ') ' + name;
+            const groups = stopGroupOf();
+            const lines = [];
+            const done = new Set();
+            orderIds.forEach(id => {
+                if (done.has(id)) return;
+                const ids = groups[id] ? groups[id].ids : [id];
+                ids.forEach(x => done.add(x));
+                lines.push(ids);
             });
+            const names = [], stops = [];
+            lines.forEach((ids, index) => {
+                const job = jobs[ids[0]] || {};
+                const name = job.name ? job.name : 'No name';
+                names.push((index + 1) + ') ' + name + (ids.length > 1 ? ' ×' + ids.length : ''));
+                const has = stopHasSpot(job);
+                stops.push({ jobs: ids.length, deliver: ids.map(x => deliverToText(jobs[x])), lat: has ? Number(job.lat) : null, lng: has ? Number(job.lng) : null, city: job.city || '' });
+            });
+            return { names, stops };
+        }
+        // What's saved at contact_lists/<driver>
+        function contactListRecord(driver) {
+            const list = currentStopList();
+            return { names: list.names, stops: list.stops, count: list.names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: driver };
         }
 
         // Driver the current stops were saved to: the saved route sharing the most stops with the list
@@ -6833,7 +7023,7 @@
         function openContactListModal() {
             const names = getCurrentStopNames();
             const listDriver = getContactListDriver();
-            if (listDriver) db.ref('developer/route_planner/contact_lists/' + listDriver).set({ names: names, count: names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: listDriver }).catch(err => console.warn('Contact list save failed:', err));
+            if (listDriver) safeSet(db.ref('developer/route_planner/contact_lists/' + listDriver), contactListRecord(listDriver)).catch(err => console.warn('Contact list save failed:', err));
             showContactList(names);
         }
         let contactListNames = [];   // what the List screen shows, for the Copy button
@@ -7188,7 +7378,7 @@
             try {
                 const saved = JSON.parse(localStorage.getItem(ROUTE_STATE_KEY) || 'null');
                 if (!saved || !Array.isArray(saved.order) || saved.order.length === 0) return;
-                routeState.order = saved.order;
+                routeState.order = uniqueIds(saved.order);
                 routeState.assignedIndices = saved.assignedIndices || {};
                 routeState.isFinalized = !!saved.isFinalized;
                 routeState.autoOptimized = !!saved.autoOptimized;
@@ -8687,7 +8877,7 @@
             Object.keys(baseStops).forEach(id => { if (!onScreen.has(id) && curStops[id]) updates['stops/' + id] = null; });
             let routeChanged = false;
             if (!isOrderingMode) { // while numbering, the route is only half made: keep the one the driver has
-                const order = (routeState.order || []).filter(id => onScreen.has(id));
+                const order = uniqueIds(routeState.order).filter(id => onScreen.has(id));
                 const ai = {};
                 Object.keys(routeState.assignedIndices || {}).forEach(id => { if (onScreen.has(id)) ai[id] = routeState.assignedIndices[id]; });
                 const fin = !!routeState.isFinalized && order.length > 0;
@@ -8717,11 +8907,11 @@
                 })
                 .catch(err => showToast(`Couldn't save ${label}'s route: ${(err && err.message) || 'no connection'}. It will try again.`, true));
             // The driver's contact list (same lines as the List button), when the names changed
-            const names = getCurrentStopNames();
-            const namesSig = key + '|' + names.join('\n');
+            const record = contactListRecord(key);
+            const namesSig = key + '|' + JSON.stringify([record.names, record.stops]);
             if (namesSig !== rpLive.names) {
                 rpLive.names = namesSig;
-                safeSet(db.ref('developer/route_planner/contact_lists/' + key), { names: names, count: names.length, updatedAt: firebase.database.ServerValue.TIMESTAMP, driver: key })
+                safeSet(db.ref('developer/route_planner/contact_lists/' + key), record)
                     .catch(err => console.warn('Contact list save failed:', err));
             }
             // A dated copy for Route Watcher's Compare view, once the route is made: one per driver per visit, kept up to date
@@ -8764,7 +8954,7 @@
             Object.keys(bs).forEach(id => { if (!cs[id] && jobs[id]) { delete jobs[id]; changed = removed = true; } }); // deleted elsewhere
             const routeMoved = !liveSame(cur.order, base.order) || !liveSame(cur.assignedIndices, base.assignedIndices) || !!cur.isFinalized !== !!base.isFinalized;
             if (routeMoved && !isOrderingMode) {
-                routeState.order = (Array.isArray(cur.order) ? cur.order : (cur.order && typeof cur.order === 'object' ? Object.values(cur.order) : [])).filter(id => jobs[id]);
+                routeState.order = uniqueIds(cur.order).filter(id => jobs[id]);
                 routeState.assignedIndices = liveClone(cur.assignedIndices || {});
                 routeState.isFinalized = !!cur.isFinalized && routeState.order.length > 0;
                 etaTotalMinutes = Number(cur.etaTotalMinutes) || 0;
